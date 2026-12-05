@@ -222,6 +222,11 @@ describe("readGlossary", () => {
     expect(unclosed.problems.map((problem) => [problem.code, problem.line])).toEqual([
       ["GLOSSLINT_G004", 4],
     ]);
+    const gloss = readGlossary(`${head}## Dock\nTranslations: fr: keep (borne\nZebra: x\n`);
+    expect(gloss.problems.map((problem) => [problem.code, problem.line])).toContainEqual([
+      "GLOSSLINT_G004",
+      5,
+    ]);
     const typo = readGlossary(`${head}## Dock\nWhatt: A stand.\nRemember: keep it dry.\n`);
     expect(typo.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G002"]);
     expect(typo.fixed).toBe(`${head}## Dock\nWhat: A stand.\nRemember: keep it dry.\n`);
