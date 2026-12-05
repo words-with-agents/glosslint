@@ -218,6 +218,10 @@ describe("readGlossary", () => {
     const code = readGlossary(`${head}## Dock\nAvoid: \`rack,\nbay: old label\`\n`);
     expect(code.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
     expect(code.corpus?.terms[0]?.avoid).toEqual(["rack, bay: old label"]);
+    const unclosed = readGlossary(`${head}Allow: backtick (\`)\nExtends: tech\n`);
+    expect(unclosed.problems.map((problem) => [problem.code, problem.line])).toEqual([
+      ["GLOSSLINT_G004", 4],
+    ]);
     const typo = readGlossary(`${head}## Dock\nWhatt: A stand.\nRemember: keep it dry.\n`);
     expect(typo.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G002"]);
     expect(typo.fixed).toBe(`${head}## Dock\nWhat: A stand.\nRemember: keep it dry.\n`);
