@@ -182,7 +182,7 @@ describe("readGlossary", () => {
       ["ja", "ドック"],
       ["zh", "码头"],
       ["haw", "awa"],
-    ]) {
+    ] as const) {
       for (const indent of ["", "  "]) {
         const translations = readGlossary(
           `${head}## Dock\nTranslations: fr: borne,\n${indent}${locale}: ${value}\n`,
