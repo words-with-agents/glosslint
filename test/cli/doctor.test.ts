@@ -155,6 +155,32 @@ describe("glosslint doctor", () => {
     );
   });
 
+  it("--fix leaves a field-shaped line after an inline list untouched", async () => {
+    const file = join(dir, ".agents/glossary.md");
+    const text = "# Glossary\n\nAllow: text\nFoo: tech\n";
+    writeFileSync(file, text);
+    const { code, stdout } = await run(["doctor", "--fix"], dir);
+    expect(code).toBe(1);
+    expect(stdout).toContain("GLOSSLINT_G004");
+    expect(readFileSync(file, "utf8")).toBe(text);
+  });
+
+  it("--fix leaves a near-miss field name after a trailing comma for the author to settle", async () => {
+    const file = join(dir, ".agents/glossary.md");
+    const text = "# Glossary\n\n## Dock\nAvoid: rack,\nbay: Bikes do not rest in a rack.\n";
+    writeFileSync(file, text);
+    const fix = await run(["doctor", "--fix"], dir);
+    expect(fix.code).toBe(1);
+    expect(fix.stdout).toContain(
+      '[GLOSSLINT_G004] .agents/glossary.md:5: "bay:" follows a trailing comma',
+    );
+    expect(readFileSync(file, "utf8")).toBe(text);
+    writeFileSync(join(dir, "note.md"), "Park it in the bay.\n");
+    const check = await run(["check", "note.md"], dir);
+    expect(check.code).toBe(2);
+    expect(check.stderr).toContain("GLOSSLINT_G004");
+  });
+
   it("--fix moves Hints after Forms, and reports a locale given two hints as G005", async () => {
     const file = join(dir, ".agents/glossary.md");
     writeFileSync(

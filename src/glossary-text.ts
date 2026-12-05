@@ -17,6 +17,7 @@ import {
   FIELD,
   LINK,
   BARE_URL,
+  FIELD_NAMES,
   isFieldLine,
   scan,
 } from "./glossary/scan.ts";
@@ -75,6 +76,32 @@ export const GLOSSARY_PROBLEMS = {
 } as const;
 
 const P = GLOSSARY_PROBLEMS;
+/**
+ * How a comma list value in `lines` ends, as `splitCommas` reads it: inside an open backtick (or a
+ * gloss's parentheses under `Translations`), at a comma it splits at, or neither.
+ */
+const listEnd = (lines: readonly string[], spec: FieldSpec): "open" | "separator" | "closed" => {
+  const split = (text: string) =>
+    splitCommas(text, { parens: spec.name === "Translations" }).at(-1) === "\u0000";
+  const text = lines.join(" ");
+  if (!split(`${text},\u0000`)) return "open";
+  return split(`${text}\u0000`) ? "separator" : "closed";
+};
+/** Whether `line` starts with an exact corpus or term field name, such as `Presets:`. */
+const namesField = (line: string) => FIELD_NAMES.has(FIELD.exec(line)?.[1]?.toLowerCase() ?? "");
+/** Whether `line` is a `locale: value` item of `spec`, such as `ja: ドック` under `Translations`. */
+const localeItem = (spec: FieldSpec, line: string) =>
+  LOCALE_FIELDS.has(spec.name) && LOCALE.test(FIELD.exec(line)?.[1] ?? "");
+/** The field of `specs` that `resolve` reads `head` as, typos such as `Whatt:` included. */
+const headSpec = (head: string, specs: readonly FieldSpec[]) => {
+  const name = FIELD.exec(head)?.[1]?.toLowerCase();
+  if (name === undefined) return undefined;
+  const near = nearest(
+    name,
+    specs.map((spec) => spec.name.toLowerCase()),
+  );
+  return specs.find((spec) => spec.name.toLowerCase() === near);
+};
 const FIXABLE: ReadonlySet<string> = new Set([P.title, P.fieldName, P.layout]);
 /** The problems that leave no corpus: `G004` to `G008`. */
 export const BLOCKING: ReadonlySet<string> = new Set([
@@ -326,7 +353,7 @@ class Reader {
         continue;
       }
 
-      for (const segment of this.segments(block)) {
+      for (const segment of this.segments(block, specs)) {
         const head = FIELD.exec(segment.lines[0]!);
         if (!head) {
           if (current === sink) continue;
@@ -345,6 +372,17 @@ class Reader {
           continue;
         }
         const written = head[1]!;
+        if (segment.afterComma) {
+          this.add(
+            P.noPlace,
+            segment.line,
+            `"${written}:" follows a trailing comma, so it may be a field or part of the list.`,
+            "Write it as a field, or as part of the list on the line above.",
+            term,
+          );
+          current = sink;
+          continue;
+        }
         const spec = this.resolve(written, specs, segment.line, term);
         if (!spec) {
           current = sink;
@@ -379,13 +417,65 @@ class Reader {
     return fields;
   }
 
-  /** A paragraph's fields: a new one starts at each line that names a field. */
-  private segments(block: Block): { line: number; lines: string[] }[] {
-    const segments = [{ line: block.start, lines: [block.lines[0]!] }];
+  /**
+   * A paragraph's fields: a new one starts at each line that names a field. After a field that is
+   * not a text field, an unindented `Word:` line starts one too, so it is reported instead of
+   * joining an inline list value. An indented line wraps a list value unless it names a field
+   * exactly. A comma list can also wrap inside a delimiter that closes before the next field, or
+   * after a separating comma. After a comma, an unindented word of three or more letters one edit
+   * from a field name, such as `Preset:` or `bay:`, is marked `afterComma` because it may be either.
+   */
+  private segments(
+    block: Block,
+    specs: readonly FieldSpec[],
+  ): { line: number; lines: string[]; afterComma?: true }[] {
+    const segments: { line: number; lines: string[]; afterComma?: true }[] = [
+      { line: block.start, lines: [block.lines[0]!] },
+    ];
+    let closesAt = -1;
     for (let i = 1; i < block.lines.length; i++) {
       const line = block.lines[i]!;
-      if (isFieldLine(line)) segments.push({ line: block.start + i, lines: [line] });
-      else segments.at(-1)!.lines.push(line);
+      const current = segments.at(-1)!;
+      if (namesField(line)) {
+        segments.push({ line: block.start + i, lines: [line] });
+        continue;
+      }
+      const head = current.lines[0]!;
+      const spec = headSpec(head, specs);
+      const prose = !FIELD.test(head) || spec?.kind === "text";
+      const unindented = /^\S/.test(line);
+      const couldStartField =
+        (unindented && FIELD.test(line) && !prose) ||
+        ((unindented || spec?.kind !== "list") && isFieldLine(line));
+      if (!couldStartField || i <= closesAt) {
+        current.lines.push(line);
+        continue;
+      }
+      const end = spec?.comma === true ? listEnd(current.lines, spec) : "closed";
+      // An open backtick takes the next line only when a line before the next field closes it, so a
+      // lone `(\`)` shields nothing.
+      if (end === "open" && spec !== undefined) {
+        const span = [...current.lines];
+        for (let later = i; later < block.lines.length; later++) {
+          const continuation = block.lines[later]!;
+          if (namesField(continuation)) break;
+          span.push(continuation);
+          if (listEnd(span, spec) !== "open") {
+            closesAt = later;
+            break;
+          }
+        }
+      }
+      if (end !== "separator" && i > closesAt)
+        segments.push({ line: block.start + i, lines: [line] });
+      else if (
+        end === "separator" &&
+        spec !== undefined &&
+        isFieldLine(line, 3) &&
+        !localeItem(spec, line)
+      )
+        segments.push({ line: block.start + i, lines: [line], afterComma: true });
+      else current.lines.push(line);
     }
     return segments;
   }

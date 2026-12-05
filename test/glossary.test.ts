@@ -165,6 +165,101 @@ describe("readGlossary", () => {
     expect(where("### Notes")).toEqual(["GLOSSLINT_G004 4 Dock"]);
   });
 
+  it("reports a field-shaped line after an inline list value instead of joining it", () => {
+    const head = "# Glossary\n\n";
+    const result = readGlossary(`${head}Allow: text\nFoo: tech\n`);
+    expect(
+      result.problems.map((problem) => `${problem.code} ${problem.line} ${problem.why}`),
+    ).toEqual(['GLOSSLINT_G004 4 "Foo" is not a field.']);
+    expect(result.corpus).toBeUndefined();
+    expect(codes(`${head}## Dock\nAvoid: rack\nZebra: x\n`)).toEqual(["GLOSSLINT_G004"]);
+    const wrapped = readGlossary(`${head}Allow: text,\n  Foo: tech\n`);
+    expect(wrapped.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    expect(wrapped.corpus?.allow).toEqual(["text", "Foo: tech"]);
+    expect(codes(`${head}## Dock\nWhat: A stand.\nRemember: x\n`)).toEqual([]);
+    for (const [locale, value] of [
+      ["de", "Ständer"],
+      ["ja", "ドック"],
+      ["zh", "码头"],
+      ["haw", "awa"],
+    ] as const) {
+      for (const indent of ["", "  "]) {
+        const translations = readGlossary(
+          `${head}## Dock\nTranslations: fr: borne,\n${indent}${locale}: ${value}\n`,
+        );
+        expect(translations.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+        expect(translations.corpus?.terms[0]?.translations).toEqual({
+          fr: "borne",
+          [locale]: value,
+        });
+      }
+    }
+    const indented = readGlossary(
+      `${head}## Dock\nAvoid: rack,\n  bay: Bikes do not rest in a rack.\n`,
+    );
+    expect(indented.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    const avod = readGlossary(`${head}## Dock\nTranslations: fr: borne,\nAvod: rack\n`);
+    expect(avod.problems.map((problem) => [problem.code, problem.line, problem.fixable])).toEqual([
+      ["GLOSSLINT_G004", 5, false],
+    ]);
+    for (const near of ["Preset: tech", "Covrs: docs", "Alow: docs"]) {
+      const result = readGlossary(`${head}Allow: text,\n${near}\n`);
+      expect(
+        result.problems.map((problem) => [problem.code, problem.line, problem.fixable]),
+      ).toEqual([["GLOSSLINT_G004", 4, false]]);
+      expect(result.fixed).toBeUndefined();
+    }
+    const corpusName = readGlossary(`${head}## Dock\nAvoid: rack,\nCovrs: docs\n`);
+    expect(
+      corpusName.problems.map((problem) => [problem.code, problem.line, problem.fixable]),
+    ).toEqual([["GLOSSLINT_G004", 5, false]]);
+    const short = readGlossary(`${head}## Dock\nAvoid: rack,\nID: use identifier\n`);
+    expect(short.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    const code = readGlossary(`${head}## Dock\nAvoid: \`rack,\nbay: old label\`\n`);
+    expect(code.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    expect(code.corpus?.terms[0]?.avoid).toEqual(["rack, bay: old label"]);
+    const span = readGlossary(`${head}## Dock\nAvoid: \`rack,\nbay: old\nlabel\`\n`);
+    expect(span.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    expect(span.corpus?.terms[0]?.avoid).toEqual(["rack, bay: old label"]);
+    const gloss3 = readGlossary(
+      `${head}## Dock\nTranslations: fr: keep (old label,\nnote: still used\nin French)\n`,
+    );
+    expect(gloss3.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    const crossing = readGlossary(
+      `${head}Allow: a (\`)\nExtends: tech\nPresets: prose\nCasing: \`x\`\n`,
+    );
+    expect(crossing.problems.map((problem) => [problem.code, problem.line])).toContainEqual([
+      "GLOSSLINT_G004",
+      4,
+    ]);
+    const unclosed = readGlossary(`${head}Allow: backtick (\`)\nExtends: tech\n`);
+    expect(unclosed.problems.map((problem) => [problem.code, problem.line])).toEqual([
+      ["GLOSSLINT_G004", 4],
+    ]);
+    const gloss = readGlossary(`${head}## Dock\nTranslations: fr: keep (borne\nZebra: x\n`);
+    expect(gloss.problems.map((problem) => [problem.code, problem.line])).toContainEqual([
+      "GLOSSLINT_G004",
+      5,
+    ]);
+    const typo = readGlossary(`${head}## Dock\nWhatt: A stand.\nRemember: keep it dry.\n`);
+    expect(typo.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G002"]);
+    expect(typo.fixed).toBe(`${head}## Dock\nWhat: A stand.\nRemember: keep it dry.\n`);
+    const several = readGlossary(`${head}Presets: prose\nFoo: one\nBar: two\n`);
+    expect(several.problems.map((problem) => `${problem.code} ${problem.line}`)).toEqual([
+      "GLOSSLINT_G006 3",
+      "GLOSSLINT_G004 4",
+      "GLOSSLINT_G004 5",
+    ]);
+  });
+
+  it("wraps an indented near-miss after an inline list but still starts an exact field", () => {
+    const text = "# Glossary\n\nAllow: text\n  Alow: tech\n  Casing: label lower\n";
+    const result = readGlossary(text);
+    expect(result.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    expect(result.corpus?.allow).toEqual(["text Alow: tech"]);
+    expect(result.fixed).toBe("# Glossary\n\nAllow: text Alow: tech\nCasing: label lower\n");
+  });
+
   it("reports bad values: Case, Casing, presets, links and empty fields", () => {
     const head = "# Glossary\n\n";
     expect(codes(`${head}Presets: tech, prose\n`)).toEqual(["GLOSSLINT_G006"]);

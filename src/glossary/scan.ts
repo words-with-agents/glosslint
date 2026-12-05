@@ -34,9 +34,10 @@ export const TERM_FIELDS: readonly FieldSpec[] = [
   { name: "Hints", kind: "list" },
 ];
 export const PRESETS: Record<string, Corpus> = { tech, inclusive };
-const FIELD_NAMES = new Set([
-  ...[...CORPUS_FIELDS, ...TERM_FIELDS].map((spec) => spec.name.toLowerCase()),
-]);
+/** Every corpus and term field name, in lower case. */
+export const FIELD_NAMES: ReadonlySet<string> = new Set(
+  [...CORPUS_FIELDS, ...TERM_FIELDS].map((spec) => spec.name.toLowerCase()),
+);
 export const CASE_MODES: readonly CaseMode[] = ["exact", "spelling", "context"];
 export const CASING = /^(label|header|sentence)\s+(title|sentence|lower|upper|as-written)$/;
 /** A BCP 47 tag such as `fr`, `de` or `pt-BR`. */
@@ -57,14 +58,18 @@ export const BARE_URL = /^<?(https?:\/\/[^\s<>()]+)>?$/;
 
 /**
  * Whether a line starts a field: a field name of the corpus or a term, in any case, then `:`.
- * A word of four or more letters one edit from a name, such as `Avod:`, starts one too, so a typo is
- * reported instead of joining the field above it.
+ * A word of `shortest` or more letters one edit from a name, such as `Avod:`, starts one too, so a
+ * typo is reported instead of joining the field above it.
  */
-export function isFieldLine(line: string): boolean {
+export function isFieldLine(line: string, shortest = 4): boolean {
   const name = FIELD.exec(line)?.[1]?.toLowerCase();
   if (name === undefined) return false;
   if (FIELD_NAMES.has(name)) return true;
-  return /^[a-z]{4,}$/.test(name) && [...FIELD_NAMES].some((field) => distance(name, field) <= 1);
+  return (
+    name.length >= shortest &&
+    /^[a-z]+$/.test(name) &&
+    [...FIELD_NAMES].some((field) => distance(name, field) <= 1)
+  );
 }
 
 export interface Item {
