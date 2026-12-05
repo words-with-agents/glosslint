@@ -221,6 +221,17 @@ describe("readGlossary", () => {
     const span = readGlossary(`${head}## Dock\nAvoid: \`rack,\nbay: old\nlabel\`\n`);
     expect(span.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
     expect(span.corpus?.terms[0]?.avoid).toEqual(["rack, bay: old label"]);
+    const gloss3 = readGlossary(
+      `${head}## Dock\nTranslations: fr: keep (old label,\nnote: still used\nin French)\n`,
+    );
+    expect(gloss3.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    const crossing = readGlossary(
+      `${head}Allow: a (\`)\nExtends: tech\nPresets: prose\nCasing: \`x\`\n`,
+    );
+    expect(crossing.problems.map((problem) => [problem.code, problem.line])).toContainEqual([
+      "GLOSSLINT_G004",
+      4,
+    ]);
     const unclosed = readGlossary(`${head}Allow: backtick (\`)\nExtends: tech\n`);
     expect(unclosed.problems.map((problem) => [problem.code, problem.line])).toEqual([
       ["GLOSSLINT_G004", 4],

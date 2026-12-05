@@ -87,6 +87,8 @@ const listEnd = (lines: readonly string[], spec: FieldSpec): "open" | "separator
   if (!split(`${text},\u0000`)) return "open";
   return split(`${text}\u0000`) ? "separator" : "closed";
 };
+/** Whether `line` starts with an exact corpus or term field name, such as `Presets:`. */
+const namesField = (line: string) => FIELD_NAMES.has(FIELD.exec(line)?.[1]?.toLowerCase() ?? "");
 /** Whether `line` is a `locale: value` item of `spec`, such as `ja: ドック` under `Translations`. */
 const localeItem = (spec: FieldSpec, line: string) =>
   LOCALE_FIELDS.has(spec.name) && LOCALE.test(FIELD.exec(line)?.[1] ?? "");
@@ -437,20 +439,17 @@ class Reader {
       const head = current.lines[0]!;
       const spec = headSpec(head, specs);
       const end = spec?.comma === true ? listEnd(current.lines, spec) : "closed";
-      // An open backtick takes the next line only when a line of the paragraph closes it, so a
+      // An open backtick takes the next line only when a line before the next field closes it, so a
       // lone `(\`)` shields nothing.
+      const next = block.lines.findIndex((later, at) => at > i && namesField(later));
+      const span = block.lines.slice(i, next < 0 ? undefined : next);
       const closes =
         end === "open" &&
         spec !== undefined &&
-        block.lines
-          .slice(i)
-          .some(
-            (_, k) =>
-              listEnd([...current.lines, ...block.lines.slice(i, i + k + 1)], spec) !== "open",
-          );
+        span.some((_, k) => listEnd([...current.lines, ...span.slice(0, k + 1)], spec) !== "open");
       const wraps = end === "separator" || closes;
       const prose = !FIELD.test(head) || spec?.kind === "text";
-      const named = FIELD_NAMES.has(FIELD.exec(line)?.[1]?.toLowerCase() ?? "");
+      const named = namesField(line);
       if (
         named ||
         (!wraps && (isFieldLine(line) || (/^\S/.test(line) && FIELD.test(line) && !prose)))
