@@ -419,7 +419,7 @@ class Reader {
    * A paragraph's fields: a new one starts at each line that names a field. After a field that is
    * not a text field, an unindented `Word:` line starts one too, so it is reported instead of
    * joining an inline list value. An indented line wraps the value. A comma list value that
-   * ends inside an open backtick takes the next line when that line closes it. After one that ends at a separating `,`, an exact field name starts a field, an unindented word of three or
+   * ends inside an open backtick takes the next line when a later line of the paragraph closes it. After one that ends at a separating `,`, an exact field name starts a field, an unindented word of three or
    * more letters one edit from any field name, such as `Preset:` or `bay:`, is marked `afterComma`
    * because it may be either, and any other line wraps: an indented one, a locale item such as
    * `ja: ドック` in a locale field, or another word such as `ID:`.
@@ -437,9 +437,17 @@ class Reader {
       const head = current.lines[0]!;
       const spec = headSpec(head, specs);
       const end = spec?.comma === true ? listEnd(current.lines, spec) : "closed";
-      // An open backtick takes the next line only when that line closes it, so `(\`)` shields nothing.
+      // An open backtick takes the next line only when a line of the paragraph closes it, so a
+      // lone `(\`)` shields nothing.
       const closes =
-        end === "open" && spec !== undefined && listEnd([...current.lines, line], spec) !== "open";
+        end === "open" &&
+        spec !== undefined &&
+        block.lines
+          .slice(i)
+          .some(
+            (_, k) =>
+              listEnd([...current.lines, ...block.lines.slice(i, i + k + 1)], spec) !== "open",
+          );
       const wraps = end === "separator" || closes;
       const prose = !FIELD.test(head) || spec?.kind === "text";
       const named = FIELD_NAMES.has(FIELD.exec(line)?.[1]?.toLowerCase() ?? "");
