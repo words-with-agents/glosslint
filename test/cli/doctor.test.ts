@@ -165,13 +165,20 @@ describe("glosslint doctor", () => {
     expect(readFileSync(file, "utf8")).toBe(text);
   });
 
-  it("--fix keeps a word after a trailing comma in Avoid, so it is still flagged", async () => {
+  it("--fix leaves a near-miss field name after a trailing comma for the author to settle", async () => {
     const file = join(dir, ".agents/glossary.md");
-    writeFileSync(file, "# Glossary\n\n## Dock\nAvoid: rack,\nbay: Bikes do not rest in a rack.\n");
-    await run(["doctor", "--fix"], dir);
+    const text = "# Glossary\n\n## Dock\nAvoid: rack,\nbay: Bikes do not rest in a rack.\n";
+    writeFileSync(file, text);
+    const fix = await run(["doctor", "--fix"], dir);
+    expect(fix.code).toBe(1);
+    expect(fix.stdout).toContain(
+      '[GLOSSLINT_G004] .agents/glossary.md:5: "bay:" follows a trailing comma',
+    );
+    expect(readFileSync(file, "utf8")).toBe(text);
     writeFileSync(join(dir, "note.md"), "Park it in the bay.\n");
-    const { stdout } = await run(["check", "note.md"], dir);
-    expect(stdout).toContain("bay");
+    const check = await run(["check", "note.md"], dir);
+    expect(check.code).toBe(2);
+    expect(check.stderr).toContain("GLOSSLINT_G004");
   });
 
   it("--fix moves Hints after Forms, and reports a locale given two hints as G005", async () => {

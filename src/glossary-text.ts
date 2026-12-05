@@ -358,6 +358,17 @@ class Reader {
           continue;
         }
         const written = head[1]!;
+        if (segment.afterComma) {
+          this.add(
+            P.noPlace,
+            segment.line,
+            `"${written}:" follows a trailing comma, so it may be a field or part of the list.`,
+            "Write it as a field, or as part of the list on the line above.",
+            term,
+          );
+          current = sink;
+          continue;
+        }
         const spec = this.resolve(written, specs, segment.line, term);
         if (!spec) {
           current = sink;
@@ -395,11 +406,17 @@ class Reader {
   /**
    * A paragraph's fields: a new one starts at each line that names a field. After a field that is
    * not a text field, an unindented `Word:` line starts one too, so it is reported instead of
-   * joining an inline list value. An indented line wraps the value, and so does any line but an
-   * exact field name after a comma list line that ends with `,`, such as `de: Ständer`.
+   * joining an inline list value. An indented line wraps the value. After a comma list line that
+   * ends with `,`, an exact field name starts a field, a near miss such as `Preset:` is marked
+   * `afterComma` because it may be either, and any other line, such as `de: Ständer`, wraps.
    */
-  private segments(block: Block, specs: readonly FieldSpec[]): { line: number; lines: string[] }[] {
-    const segments = [{ line: block.start, lines: [block.lines[0]!] }];
+  private segments(
+    block: Block,
+    specs: readonly FieldSpec[],
+  ): { line: number; lines: string[]; afterComma?: true }[] {
+    const segments: { line: number; lines: string[]; afterComma?: true }[] = [
+      { line: block.start, lines: [block.lines[0]!] },
+    ];
     for (let i = 1; i < block.lines.length; i++) {
       const line = block.lines[i]!;
       const current = segments.at(-1)!;
@@ -413,6 +430,8 @@ class Reader {
         (!wraps && (isFieldLine(line) || (/^\S/.test(line) && FIELD.test(line) && !prose)))
       )
         segments.push({ line: block.start + i, lines: [line] });
+      else if (wraps && headSpec(line, specs) !== undefined)
+        segments.push({ line: block.start + i, lines: [line], afterComma: true });
       else current.lines.push(line);
     }
     return segments;

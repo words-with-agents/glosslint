@@ -180,6 +180,13 @@ describe("readGlossary", () => {
     const translations = readGlossary(`${head}## Dock\nTranslations: fr: borne,\nde: Ständer\n`);
     expect(translations.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
     expect(translations.corpus?.terms[0]?.translations).toEqual({ fr: "borne", de: "Ständer" });
+    for (const near of ["Preset: tech", "Covrs: docs"]) {
+      const result = readGlossary(`${head}Allow: text,\n${near}\n`);
+      expect(
+        result.problems.map((problem) => [problem.code, problem.line, problem.fixable]),
+      ).toEqual([["GLOSSLINT_G004", 4, false]]);
+      expect(result.fixed).toBeUndefined();
+    }
     const typo = readGlossary(`${head}## Dock\nWhatt: A stand.\nRemember: keep it dry.\n`);
     expect(typo.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G002"]);
     expect(typo.fixed).toBe(`${head}## Dock\nWhat: A stand.\nRemember: keep it dry.\n`);
