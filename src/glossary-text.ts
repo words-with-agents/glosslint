@@ -420,11 +420,10 @@ class Reader {
   /**
    * A paragraph's fields: a new one starts at each line that names a field. After a field that is
    * not a text field, an unindented `Word:` line starts one too, so it is reported instead of
-   * joining an inline list value. An indented line wraps the value. A comma list value that
-   * ends inside an open backtick takes the next line when a later line of the paragraph closes it. After one that ends at a separating `,`, an exact field name starts a field, an unindented word of three or
-   * more letters one edit from any field name, such as `Preset:` or `bay:`, is marked `afterComma`
-   * because it may be either, and any other line wraps: an indented one, a locale item such as
-   * `ja: ドック` in a locale field, or another word such as `ID:`.
+   * joining an inline list value. An indented line wraps a list value unless it names a field
+   * exactly. A comma list can also wrap inside a delimiter that closes before the next field, or
+   * after a separating comma. After a comma, an unindented word of three or more letters one edit
+   * from a field name, such as `Preset:` or `bay:`, is marked `afterComma` because it may be either.
    */
   private segments(
     block: Block,
@@ -433,32 +432,45 @@ class Reader {
     const segments: { line: number; lines: string[]; afterComma?: true }[] = [
       { line: block.start, lines: [block.lines[0]!] },
     ];
+    let closesAt = -1;
     for (let i = 1; i < block.lines.length; i++) {
       const line = block.lines[i]!;
       const current = segments.at(-1)!;
+      if (namesField(line)) {
+        segments.push({ line: block.start + i, lines: [line] });
+        continue;
+      }
       const head = current.lines[0]!;
       const spec = headSpec(head, specs);
+      const prose = !FIELD.test(head) || spec?.kind === "text";
+      const unindented = /^\S/.test(line);
+      const couldStartField =
+        (unindented && FIELD.test(line) && !prose) ||
+        ((unindented || spec?.kind !== "list") && isFieldLine(line));
+      if (!couldStartField || i <= closesAt) {
+        current.lines.push(line);
+        continue;
+      }
       const end = spec?.comma === true ? listEnd(current.lines, spec) : "closed";
       // An open backtick takes the next line only when a line before the next field closes it, so a
       // lone `(\`)` shields nothing.
-      const next = block.lines.findIndex((later, at) => at > i && namesField(later));
-      const span = block.lines.slice(i, next < 0 ? undefined : next);
-      const closes =
-        end === "open" &&
-        spec !== undefined &&
-        span.some((_, k) => listEnd([...current.lines, ...span.slice(0, k + 1)], spec) !== "open");
-      const wraps = end === "separator" || closes;
-      const prose = !FIELD.test(head) || spec?.kind === "text";
-      const named = namesField(line);
-      if (
-        named ||
-        (!wraps && (isFieldLine(line) || (/^\S/.test(line) && FIELD.test(line) && !prose)))
-      )
+      if (end === "open" && spec !== undefined) {
+        const span = [...current.lines];
+        for (let later = i; later < block.lines.length; later++) {
+          const continuation = block.lines[later]!;
+          if (namesField(continuation)) break;
+          span.push(continuation);
+          if (listEnd(span, spec) !== "open") {
+            closesAt = later;
+            break;
+          }
+        }
+      }
+      if (end !== "separator" && i > closesAt)
         segments.push({ line: block.start + i, lines: [line] });
       else if (
         end === "separator" &&
         spec !== undefined &&
-        /^\S/.test(line) &&
         isFieldLine(line, 3) &&
         !localeItem(spec, line)
       )

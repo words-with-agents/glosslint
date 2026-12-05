@@ -252,6 +252,14 @@ describe("readGlossary", () => {
     ]);
   });
 
+  it("wraps an indented near-miss after an inline list but still starts an exact field", () => {
+    const text = "# Glossary\n\nAllow: text\n  Alow: tech\n  Casing: label lower\n";
+    const result = readGlossary(text);
+    expect(result.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    expect(result.corpus?.allow).toEqual(["text Alow: tech"]);
+    expect(result.fixed).toBe("# Glossary\n\nAllow: text Alow: tech\nCasing: label lower\n");
+  });
+
   it("reports bad values: Case, Casing, presets, links and empty fields", () => {
     const head = "# Glossary\n\n";
     expect(codes(`${head}Presets: tech, prose\n`)).toEqual(["GLOSSLINT_G006"]);
