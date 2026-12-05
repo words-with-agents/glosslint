@@ -17,6 +17,7 @@ import {
   FIELD,
   LINK,
   BARE_URL,
+  FIELD_NAMES,
   isFieldLine,
   scan,
 } from "./glossary/scan.ts";
@@ -75,9 +76,17 @@ export const GLOSSARY_PROBLEMS = {
 } as const;
 
 const P = GLOSSARY_PROBLEMS;
-const FIELD_NAMES: ReadonlySet<string> = new Set(
-  [...CORPUS_FIELDS, ...TERM_FIELDS].map((spec) => spec.name.toLowerCase()),
-);
+/**
+ * How a comma list value in `lines` ends, as `splitCommas` reads it: inside an open backtick (or a
+ * gloss's parentheses under `Translations`), at a comma it splits at, or neither.
+ */
+const listEnd = (lines: readonly string[], spec: FieldSpec): "open" | "separator" | "closed" => {
+  const split = (text: string) =>
+    splitCommas(text, { parens: spec.name === "Translations" }).at(-1) === "\u0000";
+  const text = lines.join(" ");
+  if (!split(`${text},\u0000`)) return "open";
+  return split(`${text}\u0000`) ? "separator" : "closed";
+};
 /** Whether `line` is a `locale: value` item of `spec`, such as `ja: ドック` under `Translations`. */
 const localeItem = (spec: FieldSpec, line: string) =>
   LOCALE_FIELDS.has(spec.name) && LOCALE.test(FIELD.exec(line)?.[1] ?? "");
@@ -409,10 +418,11 @@ class Reader {
   /**
    * A paragraph's fields: a new one starts at each line that names a field. After a field that is
    * not a text field, an unindented `Word:` line starts one too, so it is reported instead of
-   * joining an inline list value. An indented line wraps the value. After a comma list line that
-   * ends with `,`, an exact field name starts a field, an unindented near miss such as `Preset:` is
-   * marked `afterComma` because it may be either, and any other line wraps: an indented one, a
-   * locale item such as `ja: ドック` in a locale field, or another word.
+   * joining an inline list value. An indented line wraps the value. A comma list value that
+   * ends inside an open backtick takes the next line. After one that ends at a separating `,`, an exact field name starts a field, an unindented word of three or
+   * more letters one edit from any field name, such as `Preset:` or `bay:`, is marked `afterComma`
+   * because it may be either, and any other line wraps: an indented one, a locale item such as
+   * `ja: ドック` in a locale field, or another word such as `ID:`.
    */
   private segments(
     block: Block,
@@ -426,7 +436,8 @@ class Reader {
       const current = segments.at(-1)!;
       const head = current.lines[0]!;
       const spec = headSpec(head, specs);
-      const wraps = spec?.comma === true && current.lines.at(-1)!.trimEnd().endsWith(",");
+      const end = spec?.comma === true ? listEnd(current.lines, spec) : "closed";
+      const wraps = end !== "closed";
       const prose = !FIELD.test(head) || spec?.kind === "text";
       const named = FIELD_NAMES.has(FIELD.exec(line)?.[1]?.toLowerCase() ?? "");
       if (
@@ -435,9 +446,10 @@ class Reader {
       )
         segments.push({ line: block.start + i, lines: [line] });
       else if (
-        wraps &&
+        end === "separator" &&
+        spec !== undefined &&
         /^\S/.test(line) &&
-        headSpec(line, specs) !== undefined &&
+        isFieldLine(line, 3) &&
         !localeItem(spec, line)
       )
         segments.push({ line: block.start + i, lines: [line], afterComma: true });

@@ -202,13 +202,22 @@ describe("readGlossary", () => {
     expect(avod.problems.map((problem) => [problem.code, problem.line, problem.fixable])).toEqual([
       ["GLOSSLINT_G004", 5, false],
     ]);
-    for (const near of ["Preset: tech", "Covrs: docs"]) {
+    for (const near of ["Preset: tech", "Covrs: docs", "Alow: docs"]) {
       const result = readGlossary(`${head}Allow: text,\n${near}\n`);
       expect(
         result.problems.map((problem) => [problem.code, problem.line, problem.fixable]),
       ).toEqual([["GLOSSLINT_G004", 4, false]]);
       expect(result.fixed).toBeUndefined();
     }
+    const corpusName = readGlossary(`${head}## Dock\nAvoid: rack,\nCovrs: docs\n`);
+    expect(
+      corpusName.problems.map((problem) => [problem.code, problem.line, problem.fixable]),
+    ).toEqual([["GLOSSLINT_G004", 5, false]]);
+    const short = readGlossary(`${head}## Dock\nAvoid: rack,\nID: use identifier\n`);
+    expect(short.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    const code = readGlossary(`${head}## Dock\nAvoid: \`rack,\nbay: old label\`\n`);
+    expect(code.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    expect(code.corpus?.terms[0]?.avoid).toEqual(["rack, bay: old label"]);
     const typo = readGlossary(`${head}## Dock\nWhatt: A stand.\nRemember: keep it dry.\n`);
     expect(typo.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G002"]);
     expect(typo.fixed).toBe(`${head}## Dock\nWhat: A stand.\nRemember: keep it dry.\n`);
