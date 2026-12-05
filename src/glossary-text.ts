@@ -78,6 +78,9 @@ const P = GLOSSARY_PROBLEMS;
 const FIELD_NAMES: ReadonlySet<string> = new Set(
   [...CORPUS_FIELDS, ...TERM_FIELDS].map((spec) => spec.name.toLowerCase()),
 );
+/** Whether `line` is a `locale: value` item of `spec`, such as `ja: ドック` under `Translations`. */
+const localeItem = (spec: FieldSpec, line: string) =>
+  LOCALE_FIELDS.has(spec.name) && LOCALE.test(FIELD.exec(line)?.[1] ?? "");
 /** The field of `specs` that `resolve` reads `head` as, typos such as `Whatt:` included. */
 const headSpec = (head: string, specs: readonly FieldSpec[]) => {
   const name = FIELD.exec(head)?.[1]?.toLowerCase();
@@ -407,8 +410,9 @@ class Reader {
    * A paragraph's fields: a new one starts at each line that names a field. After a field that is
    * not a text field, an unindented `Word:` line starts one too, so it is reported instead of
    * joining an inline list value. An indented line wraps the value. After a comma list line that
-   * ends with `,`, an exact field name starts a field, a near miss such as `Preset:` is marked
-   * `afterComma` because it may be either, and any other line, such as `de: Ständer`, wraps.
+   * ends with `,`, an exact field name starts a field, an unindented near miss such as `Preset:` is
+   * marked `afterComma` because it may be either, and any other line wraps: an indented one, a
+   * locale item such as `ja: ドック` in a locale field, or another word.
    */
   private segments(
     block: Block,
@@ -430,7 +434,12 @@ class Reader {
         (!wraps && (isFieldLine(line) || (/^\S/.test(line) && FIELD.test(line) && !prose)))
       )
         segments.push({ line: block.start + i, lines: [line] });
-      else if (wraps && headSpec(line, specs) !== undefined)
+      else if (
+        wraps &&
+        /^\S/.test(line) &&
+        headSpec(line, specs) !== undefined &&
+        !localeItem(spec, line)
+      )
         segments.push({ line: block.start + i, lines: [line], afterComma: true });
       else current.lines.push(line);
     }

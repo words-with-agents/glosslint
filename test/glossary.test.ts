@@ -177,9 +177,31 @@ describe("readGlossary", () => {
     expect(wrapped.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
     expect(wrapped.corpus?.allow).toEqual(["text", "Foo: tech"]);
     expect(codes(`${head}## Dock\nWhat: A stand.\nRemember: x\n`)).toEqual([]);
-    const translations = readGlossary(`${head}## Dock\nTranslations: fr: borne,\nde: Ständer\n`);
-    expect(translations.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
-    expect(translations.corpus?.terms[0]?.translations).toEqual({ fr: "borne", de: "Ständer" });
+    for (const [locale, value] of [
+      ["de", "Ständer"],
+      ["ja", "ドック"],
+      ["zh", "码头"],
+      ["haw", "awa"],
+    ]) {
+      for (const indent of ["", "  "]) {
+        const translations = readGlossary(
+          `${head}## Dock\nTranslations: fr: borne,\n${indent}${locale}: ${value}\n`,
+        );
+        expect(translations.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+        expect(translations.corpus?.terms[0]?.translations).toEqual({
+          fr: "borne",
+          [locale]: value,
+        });
+      }
+    }
+    const indented = readGlossary(
+      `${head}## Dock\nAvoid: rack,\n  bay: Bikes do not rest in a rack.\n`,
+    );
+    expect(indented.problems.map((problem) => problem.code)).toEqual(["GLOSSLINT_G003"]);
+    const avod = readGlossary(`${head}## Dock\nTranslations: fr: borne,\nAvod: rack\n`);
+    expect(avod.problems.map((problem) => [problem.code, problem.line, problem.fixable])).toEqual([
+      ["GLOSSLINT_G004", 5, false],
+    ]);
     for (const near of ["Preset: tech", "Covrs: docs"]) {
       const result = readGlossary(`${head}Allow: text,\n${near}\n`);
       expect(
