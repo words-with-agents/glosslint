@@ -6,9 +6,9 @@ export const bikeDir = fileURLToPath(new URL("../fixtures/cli/bike/", import.met
 export const brokenDir = fileURLToPath(new URL("../fixtures/cli/broken/", import.meta.url));
 /** A folder with `.agents/glossary.md` and no config, other glossaries and a doc to check. */
 export const glossaryDir = fileURLToPath(new URL("../fixtures/cli/glossary/", import.meta.url));
-/** A folder with `.agents/glossary.md` next to a `glosslint.config.mjs` the CLI no longer reads. */
-export const legacyConfigDir = fileURLToPath(
-  new URL("../fixtures/cli/legacy-config/", import.meta.url),
+/** A folder with `.agents/glossary.md` next to a `glosslint.config.mjs` that loads only when named with `--corpus`. */
+export const namedCorpusDir = fileURLToPath(
+  new URL("../fixtures/cli/named-corpus/", import.meta.url),
 );
 /** Glossaries for `doctor`, copied before `--fix` writes them. */
 export const doctorDir = fileURLToPath(new URL("../fixtures/cli/doctor/", import.meta.url));

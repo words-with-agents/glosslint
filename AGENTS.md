@@ -4,6 +4,7 @@ glosslint lints a product's vocabulary against one Markdown file, `.agents/gloss
 
 ## Rules
 
+- **No backwards compatibility.** When a format, flag, name or behaviour changes, delete the old one in the same change: no alias, fallback, migration, redirect or deprecation period, and no comment, test or doc about what it used to be. Code that reads the user's installed framework version or another tool's current format is not compatibility code.
 - The glossary file format is parsed in one place, `parseGlossary` (`src/glossary-text.ts`). `readGlossary` is that parser with example checks on, used by the CLI and `doctor`; `fromGlossary` calls it with them off. The field list and problem codes `G001` to `G010` are in `SPEC.md`; do not write a second parser.
 - A new check names the fix in its message.
 - Config errors are `GlosslintConfigError` with a stable code: corpus errors and a missing glossary from `CONFIG_ERRORS` (`src/corpus.ts`), blocking glossary parse problems from `GLOSSARY_PROBLEMS` (`src/glossary-text.ts`). Add new codes there, not inline.

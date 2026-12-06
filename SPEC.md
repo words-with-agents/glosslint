@@ -6,7 +6,7 @@ One Markdown glossary, `.agents/glossary.md`, that people and coding agents read
 
 A product's words (which term to use, what it means, which words to avoid) live in people's heads or in a wiki page nothing checks. Coding agents write a lot of user-facing text and have no file to read the vocabulary from, and no lint tells them they picked the wrong word.
 
-glosslint used to keep the corpus in `glosslint.config.ts` and could also read a Markdown table with `fromGlossaryTable`. A table works for short cells. A term with a meaning, usage notes, several avoid words with reasons, examples and links makes rows hundreds of characters wide that nobody edits by hand, and the TypeScript config is not a file an agent is told to read.
+glosslint keeps the corpus in a Markdown glossary file. A term with a meaning, usage notes, several avoid words with reasons, examples and links does not fit a table row or a TypeScript config, and an agent is told to read a Markdown file.
 
 Prior art:
 
@@ -16,7 +16,7 @@ Prior art:
 
 ## Scope
 
-The first user is a Nuxt 4 app of about 390 Vue files with an ESLint flat config (`@nuxt/eslint` with `@antfu/eslint-config`), vue-i18n YAML locales (one source locale, two translated) and agents that read `AGENTS.md` and `.agents/`. What that app needs is in: the glossary file as the one source, ESLint on Vue templates, TypeScript and the source YAML locale, and a CLI that checks Markdown, explains a word and repairs the glossary. A dev-only Nuxt module, `glosslint/nuxt`, checks the glossary when Nuxt starts and adds glosslint to the config `@nuxt/eslint` generates, with the `@nuxtjs/i18n` source locale's files, so that app's setup is one line in `modules`. Oxlint covers JavaScript and TypeScript only. The x18n plugin reads the glossary file the way the ESLint config does, and `defineCorpus` keeps its API. `fromGlossaryTable` is removed with no alias and no migration. The README and the docs lead with the glossary file and show `defineCorpus` second.
+The first user is a Nuxt 4 app of about 390 Vue files with an ESLint flat config (`@nuxt/eslint` with `@antfu/eslint-config`), vue-i18n YAML locales (one source locale, two translated) and agents that read `AGENTS.md` and `.agents/`. What that app needs is in: the glossary file as the one source, ESLint on Vue templates, TypeScript and the source YAML locale, and a CLI that checks Markdown, explains a word and repairs the glossary. A dev-only Nuxt module, `glosslint/nuxt`, checks the glossary when Nuxt starts and adds glosslint to the config `@nuxt/eslint` generates, with the `@nuxtjs/i18n` source locale's files, so that app's setup is one line in `modules`. Oxlint covers JavaScript and TypeScript only. The x18n plugin reads the glossary file the way the ESLint config does. The README and the docs lead with the glossary file and show `defineCorpus` second.
 
 ## The glossary file
 
@@ -95,7 +95,7 @@ Each scenario names the test file that proves it. Fixtures are in `test/fixtures
 3. **Loaders throw on what they cannot read.** `fromGlossary` throws a `GlosslintConfigError` with the code, `path:line` and the fix for `G004` to `G008`. A file with only fixable problems (`G001` to `G003`) loads as its fixed form would. `test/glossary.test.ts`
 4. **No glossary.** A missing file throws `GLOSSLINT_C009`, naming the path it looked for. `test/glossary.test.ts`
 5. **`Why` in findings.** An avoid finding prints the avoid word's own reason, else the term's `why`, else its `nuance`. `explain` prints `why`. `test/core/matcher.test.ts`, `test/tools.test.ts`
-6. **CLI loading.** `check`, `test`, `print`, `explain` and `export` take the corpus from the `--corpus` module's default export, else the `--glossary` file, else `.agents/glossary.md`. A `glosslint.config.*` file is no longer discovered; it loads only when named with `--corpus`. `--corpus` takes a path or a package specifier, such as `glosslint/presets/tech`, resolved from the current folder and then from glosslint's own install. Both flags together exit 2 with `GLOSSLINT_USAGE`. A missing file exits 2 with `GLOSSLINT_C009`. `test/cli/load.test.ts`
+6. **CLI loading.** `check`, `test`, `print`, `explain` and `export` take the corpus from the `--corpus` module's default export, else the `--glossary` file, else `.agents/glossary.md`. A `glosslint.config.*` file is not discovered; it loads only when named with `--corpus`. `--corpus` takes a path or a package specifier, such as `glosslint/presets/tech`, resolved from the current folder and then from glosslint's own install. Both flags together exit 2 with `GLOSSLINT_USAGE`. A missing file exits 2 with `GLOSSLINT_C009`. `test/cli/load.test.ts`
 7. **`check` leaves the glossary alone.** The file loaded by `--glossary` or by default is never checked, even when named or inside a checked folder. `test/cli/check.test.ts`
 8. **`doctor` reports.** On a fixture with one problem of each code it prints each with its line and fix and exits 1. A clean file exits 0. A missing file exits 2. `test/cli/doctor.test.ts`
 9. **`doctor --fix` repairs.** A file with `G001` to `G003` problems is rewritten in canonical form, `doctor` then exits 0, and a second `--fix` changes no byte. Term order, introduction and text are kept. `test/cli/doctor.test.ts`
@@ -168,8 +168,6 @@ glosslint(options?: { glossary?: string | URL, corpus?: Corpus, sourceLocale?, k
 - **ESLint** sets no parser: the app's config supplies typescript-eslint, vue-eslint-parser and yaml-eslint-parser. `files` picks the source locale file, and `ignores` skips the translated ones.
 - **The Nuxt module** runs only in `nuxt dev`, `prepare` and `build`, with no runtime, Vite or Nitro code. In `@nuxt/eslint`'s `eslint:config:addons` hook it adds a parser config for the source locale's JSON and YAML files, the one place glosslint sets a parser, then `...glosslint({ … })`. It imports `glosslint/eslint` and the parsers by `file://` URL, since `@nuxt/eslint` resolves a bare specifier from its own folder. `kindOf` is a function, which nuxt.config cannot pass to the generated config, so an app that needs it sets `eslint: false` and spreads `glosslint()` itself. `@nuxt/kit` is an optional peer; `jsonc-eslint-parser` and `yaml-eslint-parser` are dependencies.
 - **Oxlint** has no config hook, so the rules read the glossary on the first file, from `context.cwd`, and keep it for the process. It takes a path only: plugin entries are module specifiers and settings are JSON, so there is no `corpus` and no `kindOf`. Oxlint offers no parser services, so Vue templates are not visited, and it does not lint YAML. JS plugins are alpha in Oxlint 1.94, so `oxlint` is an optional peer and the entry may change with it.
-- **Removed.** `fromGlossaryTable`, `GlossaryTableColumns`, `src/table.ts`, its test and fixture, the codes `GLOSSLINT_NO_GLOSSARY_TABLE` and `GLOSSLINT_DUPLICATE_TERM`, and the docs page about tables.
-- **Unchanged.** `defineCorpus` (it accepts `why`), the matcher, `kindOf`, the `test`, `print` and `explain` commands, and the presets.
 
 ## Out of scope
 
