@@ -119,8 +119,8 @@ describe("glosslint doctor", () => {
     expect(readFileSync(file, "utf8")).toBe(fixed);
   });
 
-  it("--fix rewrites the old blank-line layout to consecutive fields, and a second --fix changes no byte", async () => {
-    const file = use(join(glossaryFixtures, "old-layout.md"));
+  it("--fix removes the blank lines between a term's fields, and a second --fix changes no byte", async () => {
+    const file = use(join(glossaryFixtures, "blank-lines.md"));
     const { code, stdout } = await run(["doctor"], dir);
     expect(code).toBe(1);
     expect(stdout).toContain(`[GLOSSLINT_G003] .agents/glossary.md:7: A blank line before this line.

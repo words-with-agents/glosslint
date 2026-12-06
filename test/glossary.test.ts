@@ -139,8 +139,8 @@ describe("readGlossary", () => {
     expect(indented.fixed).toBe(text);
   });
 
-  it("reports the old layout's blank lines inside a term and the corpus fields as G003", () => {
-    const result = readGlossary(read("old-layout.md"));
+  it("reports blank lines between a term's heading and its fields as G003", () => {
+    const result = readGlossary(read("blank-lines.md"));
     expect(new Set(result.problems.map((problem) => problem.why))).toEqual(
       new Set(["A blank line before this line."]),
     );
