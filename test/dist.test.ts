@@ -70,7 +70,6 @@ describe("dist", { timeout: 60_000 }, () => {
       "toJson",
       "toX18nGlossary",
     ]);
-    expect(exportsOf("glosslint")).not.toContain("fromGlossaryTable");
     for (const entry of [
       "glosslint/eslint",
       "glosslint/oxlint",

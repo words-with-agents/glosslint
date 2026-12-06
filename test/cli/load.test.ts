@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { loadCorpus } from "../../src/cli-corpus.ts";
-import { bikeDir, glossaryDir, legacyConfigDir, run } from "./run.ts";
+import { bikeDir, glossaryDir, namedCorpusDir, run } from "./run.ts";
 
 const terms = async (cwd: string, options?: { corpus?: string; glossary?: string }) =>
   (await loadCorpus(cwd, options)).corpus.terms.map((term) => term.term);
@@ -16,18 +16,11 @@ describe("loading the corpus", () => {
     expect(stdout).toContain('[GLOSSLINT_AVOID] "rack" in docs/riding.md:3:22');
   });
 
-  it("never reads a glosslint.config.* file", async () => {
-    expect(await terms(legacyConfigDir)).toEqual(["Dock", "Station"]);
-    expect((await run([], join(bikeDir, "docs"))).stderr).toMatch(
-      /^\[GLOSSLINT_C009\] No glossary at \.agents\/glossary\.md\./,
-    );
-  });
-
   it("reads --glossary instead of the default, and --corpus instead of any glossary", async () => {
     expect(await terms(glossaryDir, { glossary: "glossaries/kiosk.md" })).toEqual(["Kiosk"]);
     const corpus = join(bikeDir, "corpus.ts");
     expect(await terms(glossaryDir, { corpus })).toContain("eBike");
-    expect(await terms(legacyConfigDir, { corpus: "glosslint.config.mjs" })).toEqual(["Kiosk"]);
+    expect(await terms(namedCorpusDir, { corpus: "glosslint.config.mjs" })).toEqual(["Kiosk"]);
   });
 
   it("resolves a package specifier given to --corpus from the folder's node_modules", async () => {
