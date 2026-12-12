@@ -14,7 +14,7 @@ import {
   YAMLSeq,
 } from "yaml";
 import type { Node, YAMLMap } from "yaml";
-import { matchKey, text, X18nMergeError } from "./x18n-merge.ts";
+import { indexEntries, matchEntries, matchKey, text, X18nMergeError } from "./x18n-merge.ts";
 
 /** One entry of a diglot glossary, `GlossaryEntry` in `@diglot/core`. */
 export type DiglotGlossaryEntry = {
@@ -138,42 +138,11 @@ export function mergeDiglotGlossary(
   const list: YAMLSeq = found ?? doc.createNode([]);
   if (!found) root.set("terms", list);
 
-  const byTerm = new Map<string, YAMLMap[]>();
-  for (const item of list.items) {
-    if (!isMap(item)) continue;
-    const term = text(item.get("term", true));
-    if (term === undefined) continue;
-    const key = matchKey(term);
-    byTerm.set(key, [...(byTerm.get(key) ?? []), item]);
-  }
-  const find = (input: DiglotEntryInput): YAMLMap | undefined => {
-    for (const keys of [[input.term], input.forms]) {
-      const hits = [...new Set(keys.flatMap((key) => byTerm.get(matchKey(key)) ?? []))];
-      if (hits.length > 1) {
-        const names = hits.map((item) => `"${text(item.get("term", true))}"`);
-        throw new X18nMergeError(
-          `"${input.term}" matches ${hits.length} entries: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`,
-          "Merge those entries into one in the file, or rename the term or the form in the glossary that matches the wrong one.",
-        );
-      }
-      if (hits.length === 1) return hits[0];
-    }
-    return undefined;
-  };
-
-  // Every match is found before anything is written, so a bad match fails the whole merge.
-  const matches = entries.map((input) => [input, find(input)] as const);
-  const claims = new Map<YAMLMap, DiglotEntryInput>();
-  for (const [input, map] of matches) {
-    if (!map) continue;
-    const other = claims.get(map);
-    if (other)
-      throw new X18nMergeError(
-        `"${other.term}" and "${input.term}" both match the entry "${text(map.get("term", true))}".`,
-        "Merge those terms into one in the glossary, or remove the form that matches the wrong entry.",
-      );
-    claims.set(map, input);
-  }
+  const byTerm = indexEntries(list.items.filter(isMap), (_, term) => [matchKey(term)]);
+  const matches = matchEntries(entries, (input) => [
+    [byTerm, [input.term]],
+    [byTerm, input.forms],
+  ]);
 
   const result: Omit<DiglotMergeResult, "text"> = {
     added: [],

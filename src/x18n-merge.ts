@@ -113,43 +113,20 @@ export function mergeX18nGlossary(
   if (!isSeq(list))
     throw new X18nMergeError("The file is not a list of glossary entries, such as `- term: Nuxt`.");
 
-  // A term wins over a form: "prerendering" the entry beats "prerendering" a form of another entry.
-  const byTerm = new Map<string, YAMLMap[]>();
-  const byForm = new Map<string, YAMLMap[]>();
-  const index = (map: Map<string, YAMLMap[]>, key: string, item: YAMLMap) => {
-    const items = map.get(key) ?? [];
-    if (!items.includes(item)) map.set(key, [...items, item]);
-  };
-  for (const item of list.items) {
-    if (!isMap(item)) continue;
-    const term = text(item.get("term", true));
-    if (term === undefined) continue;
-    index(byTerm, matchKey(term), item);
-    for (const key of formKeys(item, locale)) index(byForm, key, item);
-  }
-  const find = (entry: X18nGlossaryEntry): YAMLMap | undefined => {
-    const term = matchKey(entry.term);
-    const keys = [term, ...(entry.forms?.[locale] ?? []).map(matchKey)];
-    // The glossary's own term goes first: "Render" with the form "Rendering" is the entry "Render", when
-    // the file has one, and not the entry "Rendering".
-    const lookups: [Map<string, YAMLMap[]>, string[]][] = [
-      [byTerm, [term]],
+  const items = list.items.filter(isMap);
+  const byTerm = indexEntries(items, (_, term) => [matchKey(term)]);
+  const byForm = indexEntries(items, (item) => formKeys(item, locale));
+  // A term wins over a form: "prerendering" the entry beats "prerendering" a form of another entry. The
+  // glossary's own term goes first: "Render" with the form "Rendering" is the entry "Render", when the file
+  // has one, and not the entry "Rendering".
+  const matches = matchEntries(entries, (entry) => {
+    const keys = [entry.term, ...(entry.forms?.[locale] ?? [])];
+    return [
+      [byTerm, [entry.term]],
       [byTerm, keys],
       [byForm, keys],
     ];
-    for (const [map, from] of lookups) {
-      const found = [...new Set(from.flatMap((key) => map.get(key) ?? []))];
-      if (found.length > 1) {
-        const names = found.map((item) => `"${text(item.get("term", true))}"`);
-        throw new X18nMergeError(
-          `"${entry.term}" matches ${found.length} entries: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`,
-          "Merge those entries into one, or rename the term or the form in the glossary that matches the wrong one.",
-        );
-      }
-      if (found.length === 1) return found[0];
-    }
-    return undefined;
-  };
+  });
 
   const result: Omit<X18nMergeResult, "text"> = {
     added: [],
@@ -157,20 +134,6 @@ export function mergeX18nGlossary(
     unchanged: [],
     conflicts: [],
   };
-  // Every match is found before anything is written, so two glossary terms that match one entry fail
-  // the merge instead of the second overwriting the first's note.
-  const matches = entries.map((entry) => [entry, find(entry)] as const);
-  const claims = new Map<YAMLMap, X18nGlossaryEntry>();
-  for (const [entry, map] of matches) {
-    if (!map) continue;
-    const other = claims.get(map);
-    if (other)
-      throw new X18nMergeError(
-        `"${other.term}" and "${entry.term}" both match the entry "${text(map.get("term", true))}".`,
-        "Merge those terms into one in the glossary, or remove the form that matches the wrong entry.",
-      );
-    claims.set(map, entry);
-  }
   for (const [entry, map] of matches) {
     if (!map) {
       list.items.push(doc.createNode(ordered(entry)));
@@ -200,6 +163,62 @@ export function mergeX18nGlossary(
     else result.unchanged.push(entry.term);
   }
   return { text: doc.toString(YAML_OPTIONS), ...result };
+}
+
+/** The file's entries that have a `term`, by each of the match keys `keys` gives them. */
+export function indexEntries(
+  items: readonly YAMLMap[],
+  keys: (item: YAMLMap, term: string) => string[],
+): Map<string, YAMLMap[]> {
+  const index = new Map<string, YAMLMap[]>();
+  for (const item of items) {
+    const term = text(item.get("term", true));
+    if (term === undefined) continue;
+    for (const key of new Set(keys(item, term))) index.set(key, [...(index.get(key) ?? []), item]);
+  }
+  return index;
+}
+
+/** One place to look an entry up: an index of the file's entries and the spellings to look up in it. */
+type Lookup = readonly [index: Map<string, YAMLMap[]>, spellings: readonly string[]];
+
+/**
+ * Finds the file's entry for each input, trying its lookups in order until one finds an entry. Every match
+ * is found before anything is written, so the merge fails as a whole, with an `X18nMergeError`, when one
+ * lookup finds two entries or two inputs find the same entry, instead of the second overwriting the first.
+ */
+export function matchEntries<Input extends { term: string }>(
+  inputs: readonly Input[],
+  lookups: (input: Input) => Lookup[],
+): (readonly [Input, YAMLMap | undefined])[] {
+  const termOf = (item: YAMLMap) => `"${text(item.get("term", true))}"`;
+  const find = (input: Input): YAMLMap | undefined => {
+    for (const [index, spellings] of lookups(input)) {
+      const found = [...new Set(spellings.flatMap((key) => index.get(matchKey(key)) ?? []))];
+      if (found.length > 1) {
+        const names = found.map(termOf);
+        throw new X18nMergeError(
+          `"${input.term}" matches ${found.length} entries: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`,
+          "Merge those entries into one in the file, or rename the term or the form in the glossary that matches the wrong one.",
+        );
+      }
+      if (found.length === 1) return found[0];
+    }
+    return undefined;
+  };
+  const matches = inputs.map((input) => [input, find(input)] as const);
+  const claims = new Map<YAMLMap, Input>();
+  for (const [input, item] of matches) {
+    if (!item) continue;
+    const other = claims.get(item);
+    if (other)
+      throw new X18nMergeError(
+        `"${other.term}" and "${input.term}" both match the entry ${termOf(item)}.`,
+        "Merge those terms into one in the glossary, or remove the form that matches the wrong entry.",
+      );
+    claims.set(item, input);
+  }
+  return matches;
 }
 
 /** Sets the fields the glossary owns on one entry and returns their names. */
