@@ -31,9 +31,10 @@ export interface CheckOptions extends CommandOptions {
 }
 
 /** The files `check` reads: named files as they are, folders by extension, and glob patterns. */
-async function collectFiles(
+export async function collectFiles(
   paths: readonly string[],
   cwd: string,
+  loaded: LoadedCorpus,
   extensions: readonly string[] = DEFAULT_EXTENSIONS,
 ): Promise<string[]> {
   const files = new Set<string>();
@@ -59,6 +60,8 @@ async function collectFiles(
       ignore: ["**/node_modules/**", "**/.git/**"],
     }))
       files.add(resolve(file));
+  // The glossary names every avoid word, so checking it would only report the glossary itself.
+  if (loaded.from === "glossary") files.delete(loaded.file);
   return [...files].sort((a, b) => displayPath(cwd, a).localeCompare(displayPath(cwd, b)));
 }
 
@@ -110,6 +113,36 @@ function parseExtensions(ext: string | undefined): string[] {
   return list;
 }
 
+export function checkFiles(
+  files: readonly string[],
+  cwd: string,
+  loaded: LoadedCorpus,
+  fix = false,
+) {
+  const matcher = createMatcher(loaded.corpus);
+  const findings: CliFinding[] = [];
+  let fixed = 0;
+  let fixedFiles = 0;
+  for (const file of files) {
+    const extension = extname(file).toLowerCase();
+    const text = readFileSync(file, "utf8");
+    const shown = displayPath(cwd, file);
+    const as = { markdown: MARKDOWN.has(extension), mdx: extension === ".mdx" };
+    if (!fix) {
+      findings.push(...checkFileText(matcher, text, shown, as));
+      continue;
+    }
+    const result = fixFileText(matcher, text, shown, as);
+    if (result.fixed > 0) {
+      writeFileSync(file, result.text);
+      fixed += result.fixed;
+      fixedFiles++;
+    }
+    findings.push(...result.findings);
+  }
+  return { findings, fixed, fixedFiles };
+}
+
 /**
  * `glosslint check`: reports every finding in the files, as text or JSON, and with `fix` first writes
  * every autofix into them. Exits 1 on findings left.
@@ -124,7 +157,6 @@ export async function runCheck(
     throw usage(`--format is "${format}".`, "Use --format text or --format json.");
   const extensions = parseExtensions(options.ext);
   const loaded = await loadCorpus(io.cwd, options);
-  const matcher = createMatcher(loaded.corpus);
   const updateTo =
     options.updateBaseline === undefined || options.updateBaseline === false
       ? undefined
@@ -139,32 +171,11 @@ export async function runCheck(
       );
     baseline = readBaseline(resolve(io.cwd, file), file);
   }
-  // The glossary names every avoid word, so checking it would only report the glossary itself.
-  const files = (await collectFiles(paths, io.cwd, extensions)).filter(
-    (file) => loaded.from !== "glossary" || file !== loaded.file,
-  );
+  const files = await collectFiles(paths, io.cwd, loaded, extensions);
   const output =
     updateTo === undefined ? undefined : baselineOutput(io.cwd, updateTo, loaded, files);
-  let findings: CliFinding[] = [];
-  let fixed = 0;
-  let fixedFiles = 0;
-  for (const file of files) {
-    const extension = extname(file).toLowerCase();
-    const text = readFileSync(file, "utf8");
-    const shown = displayPath(io.cwd, file);
-    const as = { markdown: MARKDOWN.has(extension), mdx: extension === ".mdx" };
-    if (!options.fix) {
-      findings.push(...checkFileText(matcher, text, shown, as));
-      continue;
-    }
-    const result = fixFileText(matcher, text, shown, as);
-    if (result.fixed > 0) {
-      writeFileSync(file, result.text);
-      fixed += result.fixed;
-      fixedFiles++;
-    }
-    findings.push(...result.findings);
-  }
+  const { findings: checked, fixed, fixedFiles } = checkFiles(files, io.cwd, loaded, options.fix);
+  let findings = checked;
   if (output !== undefined) {
     const entries = toBaseline(findings);
     mkdirSync(dirname(output.path), { recursive: true });

@@ -9,6 +9,8 @@ export default defineConfig({
       oxlint: "src/oxlint.ts",
       x18n: "src/x18n.ts",
       nuxt: "src/nuxt.ts",
+      vitehub: "src/vitehub.ts",
+      "vitehub/operations": "src/vitehub/operations.ts",
       "presets/tech": "src/presets/tech.ts",
       "presets/inclusive": "src/presets/inclusive.ts",
       cli: "src/cli.ts",
