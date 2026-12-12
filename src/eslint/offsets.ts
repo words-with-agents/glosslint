@@ -4,38 +4,36 @@
  * quotes). A map is `undefined` when the raw text can't be read back exactly, and then no fix is offered.
  */
 
-const JS_SIMPLE: Record<string, string> = {
-  n: "\n",
-  t: "\t",
-  r: "\r",
-  b: "\b",
-  f: "\f",
-  v: "\v",
-  "0": "\0",
-};
+const JS_SIMPLE = new Map([
+  ["n", "\n"],
+  ["t", "\t"],
+  ["r", "\r"],
+  ["b", "\b"],
+  ["f", "\f"],
+  ["v", "\v"],
+  ["0", "\0"],
+]);
 
-const YAML_SIMPLE: Record<string, string> = {
-  "0": "\0",
-  a: "\x07",
-  b: "\b",
-  t: "\t",
-  "\t": "\t",
-  n: "\n",
-  v: "\v",
-  f: "\f",
-  r: "\r",
-  e: "\x1b",
-  " ": " ",
-  '"': '"',
-  "/": "/",
-  "\\": "\\",
-  N: "\u0085",
-  _: " ",
-  L: " ",
-  P: " ",
-};
+const YAML_SIMPLE = new Map([
+  ...JS_SIMPLE,
+  ["a", "\x07"],
+  ["\t", "\t"],
+  ["e", "\x1b"],
+  [" ", " "],
+  ['"', '"'],
+  ["/", "/"],
+  ["\\", "\\"],
+  ["N", "\u0085"],
+  ["_", "\u00a0"],
+  ["L", "\u2028"],
+  ["P", "\u2029"],
+]);
 
-const HEX: Record<string, number> = { x: 2, u: 4, U: 8 };
+const HEX = new Map([
+  ["x", 2],
+  ["u", 4],
+  ["U", 8],
+]);
 
 /** What an escape at an offset reads as: its cooked text and its raw length, or `undefined` when unreadable. */
 type Escape = (raw: string, at: number) => readonly [text: string, length: number] | undefined;
@@ -85,14 +83,14 @@ const jsEscape: Escape = (raw, at) => {
   }
   // Legacy octal escapes are rare enough to give up on.
   if (/\d/.test(next) && (next !== "0" || /\d/.test(raw[at + 2] ?? ""))) return undefined;
-  return [JS_SIMPLE[next] ?? next, 2];
+  return [JS_SIMPLE.get(next) ?? next, 2];
 };
 
 const yamlEscape: Escape = (raw, at) => {
   const next = raw[at + 1] ?? "";
-  const size = HEX[next];
+  const size = HEX.get(next);
   if (size) return hexEscape(raw, at, 2, size);
-  const simple = YAML_SIMPLE[next];
+  const simple = YAML_SIMPLE.get(next);
   return simple === undefined ? undefined : [simple, 2];
 };
 
