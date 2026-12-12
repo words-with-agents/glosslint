@@ -410,21 +410,6 @@
     },
     {
       "ruleId": "typescript/boundaries/no-inherited-key-lookup",
-      "file": "src/eslint/offsets.ts",
-      "fingerprint": "0e814f45540f0bd014ba4c27082fcc608e81aed2fcd8efc1cffb3963f37dae9f"
-    },
-    {
-      "ruleId": "typescript/boundaries/no-inherited-key-lookup",
-      "file": "src/eslint/offsets.ts",
-      "fingerprint": "653f12513daffa2aa511606db2273bd215feebeb92f21e70e3f179db8e6db0ac"
-    },
-    {
-      "ruleId": "typescript/boundaries/no-inherited-key-lookup",
-      "file": "src/eslint/offsets.ts",
-      "fingerprint": "b234aa9bbc2db955558fef91cbe623beec0103d9e3854ed96b45b7c53e07093d"
-    },
-    {
-      "ruleId": "typescript/boundaries/no-inherited-key-lookup",
       "file": "src/eslint/sites.ts",
       "fingerprint": "71b218b841966d2b174b2c165172e622bf423969d823ce1fa0c3056b58462c7c"
     },
