@@ -4,7 +4,8 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkFiles, collectFiles } from "./cli-check.ts";
 import { loadCorpus } from "./cli-corpus.ts";
-import { avoidsOf, entryFields } from "./glossary-entry.ts";
+import { badExamples, casingOf } from "./glossary-entry.ts";
+import type { Term } from "./types.ts";
 import { toPosix } from "./posix.ts";
 import operations from "./vitehub/operations.ts";
 
@@ -25,6 +26,18 @@ const defaultDeny = [
   "**/.git/**",
 ];
 const maxEntryBytes = 256 * 1024;
+// Only send fields the entry displays, in the order to drop them if it grows too large.
+const viewerFields = [
+  "forms",
+  "translations",
+  "links",
+  "examples",
+  "avoid",
+  "why",
+  "nuance",
+  "description",
+  "abbr",
+] as const;
 
 const section = {
   id: "glosslint",
@@ -32,15 +45,9 @@ const section = {
   description: "Review the words that differ from your glossary.",
   icon: "i-lucide-book-open-check",
   view: {
-    kind: "operation-view",
+    kind: "component",
+    component: "glosslint.component",
     operation: "glosslint.list",
-    layout: "entries",
-    columns: [
-      { key: "term", label: "Term" },
-      ...entryFields,
-      { key: "avoid", label: "Avoid" },
-      { key: "findings", label: "Findings" },
-    ],
     notice: "Checked at startup or build time. Each term shows up to 50 findings.",
   },
 } as const;
@@ -48,33 +55,38 @@ const section = {
 async function report(root: string, options: Options) {
   const loaded = await loadCorpus(root, options);
   const files = options.files.length ? await collectFiles(options.files, root, loaded) : [];
-  const { findings } = checkFiles(files, root, loaded);
+  const { findings, matcher } = checkFiles(files, root, loaded);
   const byTerm = Map.groupBy(findings, (finding) => finding.term.term);
   return loaded.corpus.terms
     .flatMap((term) => {
       const id = term.term;
       const group = byTerm.get(id);
       if (!group) return [];
-      const avoid = avoidsOf(term);
+
       const findings = group.slice(0, 50).map(({ file, line, column, text, fix }) => {
         const label = !fix ? "Review" : fix.kind === "autofix" ? "Autofix" : "Suggestion";
         const change = fix ? `${text} → ${fix.replace}` : text;
         return `${change} · ${label}\n${file}:${line}:${column}`;
       });
+      const fields: Term = { term: id };
+      for (const key of viewerFields) {
+        if (key === "examples") {
+          if (term.examples?.good) fields.examples = { good: term.examples.good };
+        } else if (term[key] !== undefined) Object.assign(fields, { [key]: term[key] });
+      }
       const entry = {
         id,
-        term: term.abbr?.length ? `${id} (${term.abbr.join(", ")})` : id,
-        description: term.description,
-        nuance: term.nuance,
-        why: term.why,
-        avoid: avoid.map(({ word, why }) => (why ? `${word} · ${why}` : word)).join("\n"),
+        term: fields,
+        bad: badExamples(term, matcher),
+        casing: casingOf(term, loaded.corpus),
         count: group.length,
         findings: "",
       };
       const size = () => Buffer.byteLength(JSON.stringify(entry));
-      for (const key of ["avoid", "why", "nuance", "description"] as const) {
+      for (const key of viewerFields) {
         if (size() <= maxEntryBytes) break;
-        entry[key] = "";
+        if (key === "examples") entry.bad = [];
+        delete fields[key];
       }
       do {
         const more = group.length - findings.length;

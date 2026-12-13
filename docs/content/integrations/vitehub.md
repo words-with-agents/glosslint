@@ -9,7 +9,7 @@ Open **More → Glosslint** in ViteHub Console to read each term and its finding
 
 ## Add the plugin
 
-Use a version of ViteHub that supports [plugin sections](https://github.com/vite-hub/vitehub/pull/6927). The adapter needs Node.js 24.15 or later and two optional peers.
+Use a version of ViteHub that supports [component views for plugin sections](https://github.com/vite-hub/vitehub/pull/6927). The adapter needs Node.js 24.15 or later and two optional peers.
 
 ```sh
 pnpm add -D glosslint @vite-hub/runtime valibot
@@ -43,7 +43,7 @@ export default defineNuxtConfig({
 })
 ```
 
-Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. The `glosslint.list` operation returns the full report to anyone with that grant.
+Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. That grant covers the full report (`glosslint.list`) and the compiled viewer (`glosslint.component`). Glosslint bundles Vue with the viewer. You can use it in a Vite app built with any framework.
 
 ## Choose what to check
 
@@ -51,6 +51,10 @@ Include `glosslint:read` in the sections your [Console authorization callback](h
 - `files` takes files, folders or glob patterns relative to `root`. Folders include Markdown, MDX and plain text, just like [glosslint check](/integrations/cli#check).
 - The plugin reads `.agents/glossary.md` under `root`. Set `glossary` to another path or `corpus` to a corpus module.
 
-Entries appear in alphabetical order. Each entry uses the [glossary viewer](/viewer) fields **What**, **How**, **Why** and **Avoid** when present. Under **Findings**, you can read the suggested change and the file, line and column. Search matches terms, definitions, words to avoid and file paths. Each entry shows up to 50 findings in file order and counts the rest. The plugin limits each entry to 256 KiB and can omit long glossary fields. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
+## Read the report
+
+Console shows terms with findings in alphabetical order. The [web viewer](/viewer) and Console use the same Vue component. You can compare the examples, translations and words to avoid on the page. Links appear as text you can copy because the viewer runs in a sandboxed frame.
+
+Under **Findings**, you can read the suggested change and the file, line and column. Search matches terms, definitions, words to avoid and file paths. Each entry shows up to 50 findings in file order and counts the rest. The plugin limits each entry to 256 KiB and can omit long glossary fields. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
 
 The plugin writes the report to `.vitehub/glosslint/operations.mjs` for the server build. Keep `.vitehub/` out of version control and outside any public asset directory. The plugin denies client access to the report through Vite's dev server and requires `server.fs.strict` to stay enabled (the Vite default). The server needs no source files and Console never edits them. Restart the dev server or rebuild after editing your copy or glossary.

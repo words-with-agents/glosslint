@@ -113,7 +113,9 @@ describe("dist", { timeout: 60_000 }, () => {
         const [entry] = await plugin.vitehub.operations();
         rmSync("docs", { recursive: true });
         rmSync(".agents", { recursive: true });
-        const { default: [list] } = await import(pathToFileURL(entry.module));
+        const { default: [list, component] } = await import(pathToFileURL(entry.module));
+        const code = component.run();
+        if (code.includes("./Console.vue") || !code.includes("gv-avoid") || !code.includes("gv-hw")) throw new Error("Missing compiled glossary entry");
         console.log(JSON.stringify(list.run()));
       `;
       const rows = JSON.parse(
@@ -131,10 +133,13 @@ describe("dist", { timeout: 60_000 }, () => {
         },
         {
           id: "Dock",
-          term: "Dock",
-          description: "A powered stand where one bike is locked.",
-          nuance: "A station is a group of docks.",
-          avoid: "rack · Racks are unpowered.\nbay",
+          term: {
+            term: "Dock",
+            description: "A powered stand where one bike is locked.",
+            nuance: "A station is a group of docks.",
+            avoid: [{ word: "rack", why: "Racks are unpowered." }, "bay"],
+          },
+          bad: [expect.arrayContaining([{ text: "rack", fix: "dock" }])],
           count: 1,
           findings: "rack → dock · Suggestion\ndocs/guide/riding.md:3:56",
         },
