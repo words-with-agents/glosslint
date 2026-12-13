@@ -7,7 +7,7 @@ import { computedAsync } from "@vueuse/core";
 import { computed, h, type VNodeChild } from "vue";
 import { parseInline } from "./markdown.ts";
 
-const props = defineProps<{ text: string; disableLinks?: boolean }>();
+const props = defineProps<{ text: string }>();
 const parsed = computedAsync(async () => {
   const text = props.text;
   return { text, nodes: await parseInline(text) };
@@ -18,9 +18,9 @@ const nodes = computed(() => (parsed.value?.text === props.text ? parsed.value.n
 // http(s) link target. A relative link would resolve against this site, not the glossary's, so it stays text.
 function safeAttrs([tag, attrs]: Exclude<Node, string>) {
   if (tag === "code") return { class: "gl-code" };
-  if (props.disableLinks || tag !== "a" || typeof attrs.href !== "string") return null;
+  if (tag !== "a" || typeof attrs.href !== "string") return null;
   return /^https?:$/.test(protocolOf(attrs.href))
-    ? { href: attrs.href, rel: "noopener noreferrer" }
+    ? { href: attrs.href, rel: "noopener noreferrer", target: "_blank" }
     : null;
 }
 // URL.parse would read better, but Safari before 18 lacks it.
@@ -34,16 +34,9 @@ function protocolOf(href: string) {
 function render(node: Node): VNodeChild {
   if (typeof node === "string") return node;
   const attrs = safeAttrs(node);
-  const [tag, { href }, ...children] = node;
+  const [tag, , ...children] = node;
   const rendered = children.map(render);
-  if (tag !== "a" || attrs) return h(tag!, attrs, rendered);
-  if (
-    props.disableLinks &&
-    typeof href === "string" &&
-    !(children.length === 1 && children[0] === href)
-  )
-    return [...rendered, ` (${href})`];
-  return rendered;
+  return tag === "a" && !attrs ? rendered : h(tag!, attrs, rendered);
 }
 const Inline = () => nodes.value!.map(render);
 </script>

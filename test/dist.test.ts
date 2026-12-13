@@ -91,12 +91,21 @@ describe("dist", { timeout: 60_000 }, () => {
       "./oxlint",
       "./x18n",
       "./nuxt",
+      "./console",
       "./vitehub",
       "./vitehub/operations",
       "./presets/tech",
       "./presets/inclusive",
       "./package.json",
     ]);
+  });
+
+  it("ships the viewer as an ESM component with Vue as a peer", () => {
+    const code = readFileSync(new URL(import.meta.resolve("glosslint/console")), "utf8");
+    expect(code).toMatch(/from\s*["']vue["']/);
+    expect(code).toContain("console.css");
+    expect(code).not.toContain("./Console.vue");
+    expect(readFileSync(join(root, "dist/console.css"), "utf8")).toContain("gv-hw");
   });
 
   it("loads the generated Console operations without the checked files", () => {
@@ -113,9 +122,7 @@ describe("dist", { timeout: 60_000 }, () => {
         const [entry] = await plugin.vitehub.operations();
         rmSync("docs", { recursive: true });
         rmSync(".agents", { recursive: true });
-        const { default: [list, component] } = await import(pathToFileURL(entry.module));
-        const code = component.run();
-        if (code.includes("./Console.vue") || !code.includes("gv-avoid") || !code.includes("gv-hw")) throw new Error("Missing compiled glossary entry");
+        const { default: [list] } = await import(pathToFileURL(entry.module));
         console.log(JSON.stringify(list.run()));
       `;
       const rows = JSON.parse(

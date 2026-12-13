@@ -3,7 +3,6 @@ import * as v from "valibot";
 
 import type { badExamples, casingOf } from "../glossary-entry.ts";
 import type { Term } from "../types.ts";
-import script from "../../vue/console.ts?raw";
 
 export interface TermReport {
   id: string;
@@ -22,13 +21,6 @@ export default function operations(terms: TermReport[]) {
       description: "List terms with findings in the last glosslint check.",
       input: v.strictObject({}),
       run: () => terms,
-    }),
-    defineOperation({
-      name: "glosslint.component",
-      kind: "read",
-      description: "Load the glossary viewer for this report.",
-      input: v.strictObject({}),
-      run: () => script,
     }),
   ];
 }

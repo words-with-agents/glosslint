@@ -43,7 +43,17 @@ export default defineNuxtConfig({
 })
 ```
 
-Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. That grant covers the full report (`glosslint.list`) and the compiled viewer (`glosslint.component`). Glosslint bundles Vue with the viewer. You can use it in a Vite app built with any framework.
+Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. The grant covers the full report through one operation, `glosslint.list`. The app can use any framework.
+
+## Use the glossary viewer in your own Console
+
+Console and your app have separate builds. Any Console that supports plugin entries can show the term, description and findings. To see the same layout as the [web viewer](/viewer), install the same version of `glosslint` in the Console build and register its Vue entry. From the ViteHub workspace, run
+
+```sh
+VITEHUB_CONSOLE_COMPONENTS='{"glosslint":"glosslint/console"}' pnpm --filter vite-hub build:console-account
+```
+
+Build your Console server with that page. If you already register other viewers, add the Glosslint pair to the same JSON object. The [Console host](https://vitehub.dev/docs/console/plugin-sections#reuse-a-vue-component) chooses which packages run with access to the page. Installing the plugin in an app alone leaves that choice with the host.
 
 ## Choose what to check
 
@@ -53,8 +63,8 @@ Include `glosslint:read` in the sections your [Console authorization callback](h
 
 ## Read the report
 
-Console shows terms with findings in alphabetical order. The [web viewer](/viewer) and Console use the same Vue component. You can compare the examples, translations and words to avoid on the page. Links appear as text you can copy because the viewer runs in a sandboxed frame.
+Console shows terms with findings in alphabetical order. With the viewer installed, you can compare examples, translations and words to avoid on the page. Links open in a new tab.
 
-Under **Findings**, you can read the suggested change and the file, line and column. Search matches terms, definitions, words to avoid and file paths. Each entry shows up to 50 findings in file order and counts the rest. The plugin limits each entry to 256 KiB and can omit long glossary fields. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
+Under **Findings**, you can read the suggested change and the file, line and column. Search matches terms, definitions and file paths. The viewer also searches words to avoid. Each entry shows up to 50 findings in file order and counts the rest. The plugin limits each entry to 256 KiB and can omit long glossary fields. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
 
 The plugin writes the report to `.vitehub/glosslint/operations.mjs` for the server build. Keep `.vitehub/` out of version control and outside any public asset directory. The plugin denies client access to the report through Vite's dev server and requires `server.fs.strict` to stay enabled (the Vite default). The server needs no source files and Console never edits them. Restart the dev server or rebuild after editing your copy or glossary.

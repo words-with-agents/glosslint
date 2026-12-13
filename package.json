@@ -34,7 +34,9 @@
     "NOTICE"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "typesVersions": {
     "*": {
       "package.json": [
@@ -51,6 +53,9 @@
       ],
       "nuxt": [
         "./dist/nuxt.d.mts"
+      ],
+      "console": [
+        "./dist/console.d.mts"
       ],
       "vitehub": [
         "./dist/vitehub.d.mts"
@@ -89,6 +94,10 @@
     "./nuxt": {
       "types": "./dist/nuxt.d.mts",
       "default": "./dist/nuxt.mjs"
+    },
+    "./console": {
+      "types": "./dist/console.d.mts",
+      "default": "./dist/console.mjs"
     },
     "./vitehub": {
       "types": "./dist/vitehub.d.mts",
@@ -169,7 +178,8 @@
     "@x18n/core": ">=0.1.14",
     "eslint": ">=9.15.0",
     "oxlint": ">=1.94.0",
-    "valibot": ">=1.5.0"
+    "valibot": ">=1.5.0",
+    "vue": "^3.5.0"
   },
   "peerDependenciesMeta": {
     "@nuxt/kit": {
@@ -185,6 +195,9 @@
       "optional": true
     },
     "oxlint": {
+      "optional": true
+    },
+    "vue": {
       "optional": true
     },
     "valibot": {

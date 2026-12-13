@@ -45,8 +45,14 @@ const section = {
   description: "Review the words that differ from your glossary.",
   icon: "i-lucide-book-open-check",
   view: {
-    kind: "component",
-    component: "glosslint.component",
+    kind: "operation-view",
+    component: "glosslint/console",
+    layout: "entries",
+    columns: [
+      { key: "term.term", label: "Term" },
+      { key: "term.description", label: "Description" },
+      { key: "findings", label: "Findings" },
+    ],
     operation: "glosslint.list",
     notice: "Checked at startup or build time. Each term shows up to 50 findings.",
   },
