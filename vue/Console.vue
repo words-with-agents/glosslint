@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { TermReport } from "../src/vitehub/operations.ts";
+import type { TermReport } from "../src/vitehub/report.ts";
 import GlossaryViewerEntry from "./GlossaryViewerEntry.vue";
 
 const props = defineProps<{ items: TermReport[]; query: string }>();

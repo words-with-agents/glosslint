@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vite-plus/test";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -106,6 +107,35 @@ describe("dist", { timeout: 60_000 }, () => {
     expect(code).toContain("console.css");
     expect(code).not.toContain("./Console.vue");
     expect(readFileSync(join(root, "dist/console.css"), "utf8")).toContain("gv-hw");
+  });
+
+  it("type-checks the published viewer with Vue but without the server peer", () => {
+    const project = mkdtempSync(join(tmpdir(), "glosslint-dist-viewer-"));
+    try {
+      const modules = join(project, "node_modules");
+      const installed = join(modules, "glosslint");
+      mkdirSync(installed, { recursive: true });
+      cpSync(join(root, "dist"), join(installed, "dist"), { recursive: true });
+      cpSync(join(root, "package.json"), join(installed, "package.json"));
+      symlinkSync(join(root, "node_modules/vue"), join(modules, "vue"), "junction");
+      const entry = join(project, "viewer.mts");
+      writeFileSync(entry, 'import viewer from "glosslint/console";\nexport default viewer;\n');
+      const program = ts.createProgram([entry], {
+        noEmit: true,
+        strict: true,
+        skipLibCheck: false,
+        types: [],
+        module: ts.ModuleKind.NodeNext,
+      });
+      const diagnostics = ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
+        getCurrentDirectory: () => project,
+        getCanonicalFileName: (file) => file,
+        getNewLine: () => "\n",
+      });
+      expect(diagnostics).toBe("");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it("loads the generated Console operations without the checked files", () => {
