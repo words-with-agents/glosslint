@@ -43,17 +43,15 @@ export default defineNuxtConfig({
 })
 ```
 
-Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. The grant covers the full report through one operation, `glosslint.list`. The app can use any framework.
+Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. The grant covers the full report through one operation, `glosslint.list`.
 
-## Use the glossary viewer in your own Console
+## Open the glossary viewer
 
-Console and your app have separate builds. Any Console that supports plugin entries can show the term, description and findings. To see the same layout as the [web viewer](/viewer), install the same version of `glosslint` in the Console build and register its Vue entry. From the ViteHub workspace, run
+Installing the plugin in the app is enough. ViteHub bundles `glosslint/console` when you start the dev server or build the app. Console supplies Vue and its theme. The app can use another framework.
 
-```sh
-VITEHUB_CONSOLE_COMPONENTS='{"glosslint":"glosslint/console"}' pnpm --filter vite-hub build:console-account
-```
+A Console embedded on the same origin opens the [web viewer](/viewer) layout automatically. On a shared Console, open **More → Glosslint** and select **Enable viewers**. Check the project address and confirm only if you trust the people who deploy it. This lets the project's current and future viewers run JavaScript in your signed-in Console. The choice applies to your account and this project in this browser.
 
-Build your Console server with that page. If you already register other viewers, add the Glosslint pair to the same JSON object. The [Console host](https://vitehub.dev/docs/console/plugin-sections#reuse-a-vue-component) chooses which packages run with access to the page. Installing the plugin in an app alone leaves that choice with the host.
+You can keep reading terms, descriptions and findings without enabling viewers. To return to that layout, choose **Disable viewers**. [How Console loads plugin views](https://vitehub.dev/docs/console/plugin-sections#reuse-a-vue-component)
 
 ## Choose what to check
 

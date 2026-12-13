@@ -105,7 +105,8 @@ describe("dist", { timeout: 60_000 }, () => {
     const code = readFileSync(new URL(import.meta.resolve("glosslint/console")), "utf8");
     expect(code).toMatch(/from\s*["']vue["']/);
     expect(code).toContain("console.css");
-    expect(code).not.toContain("./Console.vue");
+    expect(code).not.toContain("__file");
+    expect(code).not.toContain(root);
     expect(readFileSync(join(root, "dist/console.css"), "utf8")).toContain("gv-hw");
   });
 

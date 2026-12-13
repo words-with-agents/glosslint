@@ -10,9 +10,20 @@ export default defineConfig({
         name: "glosslint-console",
         async load(id) {
           if (!id.endsWith("/vue/Console.vue")) return;
+          const compiler = vue();
           const result = await build({
             configFile: false,
-            plugins: [vue()],
+            plugins: [
+              compiler,
+              {
+                name: "glosslint-viewer-production",
+                buildStart() {
+                  // vp pack can run in development. Keep the build machine's filenames out of the viewer.
+                  compiler.api!.options.isProduction = true;
+                  compiler.api!.options.devToolsEnabled = false;
+                },
+              },
+            ],
             define: { "process.env.NODE_ENV": JSON.stringify("production") },
             build: {
               write: false,
