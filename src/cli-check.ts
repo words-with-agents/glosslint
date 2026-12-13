@@ -140,7 +140,7 @@ export function checkFiles(
     }
     findings.push(...result.findings);
   }
-  return { findings, fixed, fixedFiles };
+  return { findings, fixed, fixedFiles, matcher };
 }
 
 /**

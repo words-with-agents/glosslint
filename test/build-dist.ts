@@ -9,8 +9,10 @@ function stale(): boolean {
   if (!existsSync(root("dist/cli.mjs"))) return true;
   const built = statSync(root("dist/cli.mjs")).mtimeMs;
   const sources = ["package.json", "tsconfig.json", "vite.config.ts"].map(root);
-  for (const file of readdirSync(root("src"), { recursive: true, encoding: "utf8" }))
-    sources.push(root(`src/${file}`));
+  for (const dir of ["src", "vue"]) {
+    for (const file of readdirSync(root(dir), { recursive: true, encoding: "utf8" }))
+      sources.push(root(`${dir}/${file}`));
+  }
   return sources.some((file) => statSync(file).mtimeMs > built);
 }
 

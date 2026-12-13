@@ -1,0 +1,124 @@
+/* One grid at every width: field names right-aligned in a gutter, then the headword and every value on one left edge. */
+.gv {
+  --gv-fg: var(--ui-text-highlighted);
+  --gv-muted: var(--ui-text-muted);
+  --gv-line: var(--ui-border);
+  --gv-accent: var(--gl-cyan-text, var(--ui-primary));
+  --gv-avoid: var(--gl-coral, var(--ui-error));
+  container-type: inline-size;
+  color: var(--gv-fg);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.gv-head,
+ol > li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  column-gap: 12px;
+  align-content: start;
+}
+.gv-head > *,
+ol > li > :deep(.gv-hw) {
+  grid-column: 2;
+}
+.gv :deep(dl) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: 6px;
+  align-items: baseline;
+  margin: 6px 0 0;
+}
+.gv :deep(dl:empty) {
+  display: none;
+}
+.gv :deep(dl dt) {
+  grid-column: 1;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--gv-muted);
+}
+.gv :deep(dl dd) {
+  grid-column: 2;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gv :deep(dl a) {
+  color: inherit;
+  text-decoration: underline color-mix(in oklab, var(--gv-muted) 55%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.gv :deep(dl a:hover) {
+  color: var(--gv-accent);
+  text-decoration-color: currentColor;
+}
+
+/* Field names stay faint until you point at their entry. Touch screens keep them readable. */
+@media (hover: hover) {
+  ol > li :deep(dt) {
+    opacity: 0.4;
+    transition: opacity 0.15s ease-out;
+  }
+  ol > li:is(:hover, :focus-within) :deep(dt) {
+    opacity: 1;
+  }
+}
+
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ol > li {
+  padding: 20px 0;
+  scroll-margin-top: calc(var(--gv-top, 0px) + 72px);
+}
+/* Narrow: no gutter. Each field name sits above its value, like a form label. */
+@container (max-width: 559px) {
+  .gv-head,
+  ol > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gv-head > *,
+  ol > li > :deep(.gv-hw) {
+    grid-column: 1;
+  }
+  .gv :deep(dl) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+    margin-top: 2px;
+  }
+  .gv :deep(dl dt) {
+    margin-top: 10px;
+    text-align: left;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .gv :deep(dl dd) {
+    grid-column: 1;
+  }
+  ol > li :deep(dt) {
+    opacity: 1;
+  }
+}
+.gv-in {
+  max-width: 744px;
+  margin-inline: auto;
+}
+/* Wide: two columns, entries running down the first and then the second, like a printed dictionary. */
+@container (min-width: 1100px) {
+  .gv-in {
+    max-width: 1320px;
+  }
+  ol {
+    columns: 2;
+    column-gap: 64px;
+  }
+  ol > li {
+    break-inside: avoid;
+  }
+}

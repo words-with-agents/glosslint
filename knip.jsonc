@@ -8,12 +8,13 @@
       "entry": [
         "src/{index,eslint,oxlint,x18n,nuxt,vitehub,cli}.ts!",
         "src/vitehub/operations.ts!",
+        "vue/console.ts!",
         "src/presets/{tech,inclusive}.ts!",
         "test/**/*.test.ts",
         "test/*.config.ts",
         "test/build-dist.ts",
       ],
-      "project": ["src/**/*.ts!", "test/**/*.ts"],
+      "project": ["src/**/*.ts!", "vue/**/*.{ts,vue}!", "test/**/*.ts"],
       // The tests read these as the projects and corpora a command runs on, by path.
       "ignore": ["test/fixtures/**"],
       "ignoreDependencies": [

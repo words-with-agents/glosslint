@@ -13,6 +13,7 @@ import { type MatcherState, compile } from "./matcher/compile.ts";
 import {
   applyStyle,
   atSentenceStart,
+  caseStyle,
   hasLower,
   inflect,
   isAllCaps,
@@ -129,12 +130,8 @@ function startsSentence(state: MatcherState, text: string, start: number): boole
 
 /** The case style of `term` in `kind` of text, or undefined where casing isn't checked. */
 function styleOf(state: MatcherState, term: Term, kind: TextKind): CaseStyle | undefined {
-  const casing = state.corpus.casing ?? {};
-  const own = term.casing ?? {};
-  if (kind === "header") return own.header ?? casing.header ?? own.label ?? casing.label ?? "title";
-  if (kind === "label") return own.label ?? casing.label ?? "title";
-  if (kind === "sentence") return own.sentence ?? casing.sentence ?? "sentence";
-  return undefined;
+  if (kind === "header" || kind === "label" || kind === "sentence")
+    return caseStyle(term, state.corpus.casing, kind);
 }
 
 // A term with symbols, such as `C#` or `.NET`, matches only where the text holds them too, and its hit covers them.

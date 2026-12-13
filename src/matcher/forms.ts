@@ -1,6 +1,13 @@
 // Casing styles and word forms: plurals, `ed` and `ing`, and where a sentence starts.
-import type { CaseStyle } from "../types.ts";
+import type { CaseStyle, Casing, CasingKind, Term } from "../types.ts";
 import { isUpper, SMALL_WORDS, splitWords, termKey, WORD } from "../words.ts";
+
+export function caseStyle(term: Term, casing: Casing | undefined, kind: CasingKind): CaseStyle {
+  const own = term.casing;
+  if (kind === "sentence") return own?.sentence ?? casing?.sentence ?? "sentence";
+  const label = own?.label ?? casing?.label ?? "title";
+  return kind === "header" ? (own?.header ?? casing?.header ?? label) : label;
+}
 
 export const ALNUM = /[\p{L}\p{N}]/u;
 

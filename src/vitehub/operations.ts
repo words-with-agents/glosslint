@@ -1,13 +1,15 @@
 import { defineOperation } from "@vite-hub/runtime/operations";
 import * as v from "valibot";
 
-interface TermReport {
+import type { badExamples, casingOf } from "../glossary-entry.ts";
+import type { Term } from "../types.ts";
+import script from "../../vue/console.ts?raw";
+
+export interface TermReport {
   id: string;
-  term: string;
-  description?: string;
-  nuance?: string;
-  why?: string;
-  avoid: string;
+  term: Term;
+  bad: ReturnType<typeof badExamples>;
+  casing: ReturnType<typeof casingOf>;
   count: number;
   findings: string;
 }
@@ -20,6 +22,13 @@ export default function operations(terms: TermReport[]) {
       description: "List terms with findings in the last glosslint check.",
       input: v.strictObject({}),
       run: () => terms,
+    }),
+    defineOperation({
+      name: "glosslint.component",
+      kind: "read",
+      description: "Load the glossary viewer for this report.",
+      input: v.strictObject({}),
+      run: () => script,
     }),
   ];
 }

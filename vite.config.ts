@@ -1,8 +1,33 @@
+import vue from "@vitejs/plugin-vue";
+import { build } from "vite";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   // ESM only, with types, and publint fails the build on a broken package.json.
   pack: {
+    plugins: [
+      {
+        name: "glosslint-console",
+        async load(id) {
+          if (!id.endsWith("/vue/console.ts?raw")) return;
+          const result = await build({
+            configFile: false,
+            plugins: [vue({ features: { customElement: true } })],
+            define: { "process.env.NODE_ENV": JSON.stringify("production") },
+            build: {
+              write: false,
+              lib: { entry: "vue/console.ts", formats: ["es"] },
+              rolldownOptions: { output: { codeSplitting: false, minify: true } },
+            },
+          });
+          const chunk = Array.isArray(result) ? result[0] : result;
+          const output = chunk && "output" in chunk ? chunk.output : undefined;
+          if (output?.length !== 1 || output[0]?.type !== "chunk")
+            throw new Error("Expected one Console module.");
+          return `export default ${JSON.stringify(output[0].code)}`;
+        },
+      },
+    ],
     entry: {
       index: "src/index.ts",
       eslint: "src/eslint.ts",

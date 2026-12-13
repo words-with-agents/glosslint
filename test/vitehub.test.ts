@@ -36,6 +36,7 @@ describe("glosslint/vitehub", () => {
       expect(isFileLoadingAllowed(config, normalizePath(join(root, "index.ts")))).toBe(true);
       expect(await entry!.load!()).toMatchObject([
         { name: "glosslint.list", section: "glosslint" },
+        { name: "glosslint.component", section: "glosslint" },
       ]);
     },
   );
@@ -78,20 +79,17 @@ describe("glosslint/vitehub", () => {
     const plugin = glosslintConsole({ root, files: ["docs", ".agents/glossary.md"] });
     const section = plugin.vitehub.consoleSections[0]!;
     expect(section.id).toBe("glosslint");
-    expect(section.view.layout).toBe("entries");
+    expect(section.view).toMatchObject({
+      kind: "component",
+      component: "glosslint.component",
+      operation: "glosslint.list",
+    });
     expect(section.view).not.toHaveProperty("detail");
-    expect(section.view.columns.map((column) => column.label)).toEqual([
-      "Term",
-      "What",
-      "How",
-      "Why",
-      "Avoid",
-      "Findings",
-    ]);
     const [entry] = await plugin.vitehub.operations();
     const reads = await entry!.load!();
     expect(reads).toMatchObject([
       { name: section.view.operation, kind: "read", section: "glosslint" },
+      { name: section.view.component, kind: "read", section: "glosslint" },
     ]);
     const result = await run(["check", "docs", "--format", "json"], root);
     const { findings } = JSON.parse(result.stdout);
@@ -120,6 +118,27 @@ describe("glosslint/vitehub", () => {
     writeFileSync(file, "Use a dock.");
     await plugin.vitehub.operations();
     expect(readFileSync(entry!.module, "utf8")).not.toContain("guide.md:");
+  });
+
+  it("shows header casing that matches the table header autofix", async () => {
+    const root = project();
+    writeFileSync(
+      join(root, "glossary.md"),
+      "# Glossary\n\nCasing: header upper\n\n## Ride history\nCasing: label as-written\n",
+    );
+    writeFileSync(join(root, "guide.md"), "| Ride history |\n| --- |\n| Recent trips |\n");
+    const plugin = glosslintConsole({ root, files: ["guide.md"], glossary: "glossary.md" });
+    const [entry] = await plugin.vitehub.operations();
+    const source = readFileSync(entry!.module, "utf8");
+    const [rideHistory] = JSON.parse(
+      source.split("export default operations(")[1]!.trim().slice(0, -1),
+    );
+    expect(rideHistory.findings).toContain("Ride history → RIDE HISTORY · Autofix");
+    expect(rideHistory.casing).toEqual([
+      { form: "Ride history", places: ["labels"] },
+      { form: "RIDE HISTORY", places: ["headers"] },
+      { form: "ride history", places: ["sentences"] },
+    ]);
   });
 
   it("bounds the entry size without repeating the glossary for every finding", async () => {

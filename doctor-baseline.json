@@ -260,11 +260,6 @@
     },
     {
       "ruleId": "design-system/no-unknown-classes",
-      "file": "docs/app/components/GlossaryViewerEntry.vue",
-      "fingerprint": "eaf0cd5e77897656cab9ca196714f4163b70f22c9a83980c638579a1361b152e"
-    },
-    {
-      "ruleId": "design-system/no-unknown-classes",
       "file": "docs/app/components/GlosslintLiveWire.vue",
       "fingerprint": "17d655c56f01e777f296a8422b2647a75ba98a5adb8c6eb7a751103f5b645399"
     },
@@ -377,11 +372,6 @@
       "ruleId": "doctor/inline/unknown-suppression-rule",
       "file": "docs/app/components/content/GlossaryUrlViewer.vue",
       "fingerprint": "59d910ac02e585b2e080188a10a569fa27cddb47f1d735eca0af2957ec48197b"
-    },
-    {
-      "ruleId": "nuxt/imports/no-explicit-auto-import",
-      "file": "docs/app/components/GlossaryText.vue",
-      "fingerprint": "a4c3e3df3c9e63eae0593e8a791ebd8424f986d16e5dcf3d336684ce4d8d2bca"
     },
     {
       "ruleId": "typescript/boundaries/no-cross-realm-builtin-instanceof",
@@ -546,32 +536,7 @@
     {
       "ruleId": "vue/template/prefer-same-name-prop-shorthand",
       "file": "docs/app/components/GlossaryViewer.vue",
-      "fingerprint": "8cd45662692064a65cbae107a4b114c3b7bf5d03ee408747a88d8a7d1b0d8d37"
-    },
-    {
-      "ruleId": "vue/template/prefer-same-name-prop-shorthand",
-      "file": "docs/app/components/GlossaryViewer.vue",
       "fingerprint": "99c74cf8fa12073b057814ac6d6c52a18f166b221a7c51774ea0415fc84bc9dd"
-    },
-    {
-      "ruleId": "vue/template/prefer-same-name-prop-shorthand",
-      "file": "docs/app/components/GlossaryViewer.vue",
-      "fingerprint": "c474ab0799c19d02dbd19b84c592b95780a4021b3588e25b18a38d94e0ff455c"
-    },
-    {
-      "ruleId": "vue/template/prefer-same-name-prop-shorthand",
-      "file": "docs/app/components/GlossaryViewer.vue",
-      "fingerprint": "ccb39787ccb276c378e7b0092922c7d9f79a6c89b7cc043908dec9d854262b27"
-    },
-    {
-      "ruleId": "vue/template/prefer-same-name-prop-shorthand",
-      "file": "docs/app/components/GlossaryViewer.vue",
-      "fingerprint": "e075c3b1fe234f0891b926b2d88f7d2126188eba2e0c60aac641d92474956f29"
-    },
-    {
-      "ruleId": "vue/template/prefer-same-name-prop-shorthand",
-      "file": "docs/app/components/GlossaryViewerEntry.vue",
-      "fingerprint": "898aaa68b9c2aa139764ef8c2b95c8682535d39f713bb86fc58ad7ad2df90d52"
     },
     {
       "ruleId": "vue/template/prefer-same-name-prop-shorthand",

@@ -2,6 +2,9 @@
 // A glossary file to read: every entry open, the field names in a faint gutter on the left, and two columns when there
 // is room. The docs page and the playground tab mount it, each with its own source field in the top bar. The title row
 // under it holds the search and stays at the top while you scroll.
+import { badExamples, casingOf } from '../../../src/glossary-entry.ts'
+import GlossaryViewerEntry from '../../../vue/GlossaryViewerEntry.vue'
+import GlossaryText from '../../../vue/GlossaryText.vue'
 import type { GlossaryProblem } from '../../../src/glossary-text.ts'
 import type { Term } from '../../../src/types.ts'
 import { isBlocking, type LoadedGlossary, originOf, ruleHints, score, slugOf } from '~/glossary-viewer/model'
@@ -76,13 +79,6 @@ const hits = computed(() => {
     .sort((a, b) => b.score - a.score || b.own - a.own || a.term.term.localeCompare(b.term.term, 'en', { sensitivity: 'base' }))
 })
 
-/** `text` cut where the query matches, to mark it. */
-function marked(text: string): { text: string, hit?: boolean }[] {
-  const at = q.value ? text.toLowerCase().indexOf(q.value) : -1
-  if (at < 0) return [{ text }]
-  return [{ text: text.slice(0, at) }, { text: text.slice(at, at + q.value.length), hit: true }, { text: text.slice(at + q.value.length) }]
-}
-
 const entryId = (term: Term) => `${props.id}-${slugOf(term.term)}`
 
 function clearQuery(event: KeyboardEvent) {
@@ -141,7 +137,7 @@ function clearQuery(event: KeyboardEvent) {
       <template v-else-if="glossary && !q">
         <header v-if="glossary.intro || shownProblems.length || rules.length" class="gv-head">
           <p v-if="glossary.intro" class="gv-lede"><GlossaryText :text="glossary.intro" /></p>
-          <dl v-if="shownProblems.length" class="gv-rows gv-problems">
+          <dl v-if="shownProblems.length" class="gv-problems">
             <template v-for="(problem, index) in shownProblems" :key="index">
               <dt>{{ problem.line }}</dt>
               <dd>
@@ -152,7 +148,7 @@ function clearQuery(event: KeyboardEvent) {
           </dl>
           <template v-if="rules.length">
             <button type="button" class="gv-more" :aria-expanded="rulesOpen" :aria-controls="`${id}-rules`" @click="rulesOpen = !rulesOpen">File rules</button>
-            <dl v-show="rulesOpen" :id="`${id}-rules`" class="gv-rows gv-rules">
+            <dl v-show="rulesOpen" :id="`${id}-rules`" class="gv-rules">
               <template v-for="rule in rules" :key="rule.name">
                 <dt>{{ rule.name }}</dt>
                 <dd>
@@ -166,18 +162,18 @@ function clearQuery(event: KeyboardEvent) {
 
         <section v-for="group in groups" :key="group.letter" class="gv-group">
           <h2 v-if="group.letter" class="gv-letter">{{ group.letter }}</h2>
-          <ol class="gv-list">
-            <li v-for="term in group.terms" :id="entryId(term)" :key="term.term" class="gv-e">
-              <GlossaryViewerEntry :term="term" :glossary="glossary" :href="`#${entryId(term)}`" :level="group.letter ? 3 : 2" :marked="marked" />
+          <ol>
+            <li v-for="term in group.terms" :id="entryId(term)" :key="term.term">
+              <GlossaryViewerEntry :term="term" :bad="badExamples(term, glossary.matcher)" :casing="casingOf(term, glossary.corpus)" :href="`#${entryId(term)}`" :level="group.letter ? 3 : 2" :query="q" />
             </li>
           </ol>
         </section>
       </template>
 
       <template v-else-if="glossary">
-        <ol v-if="hits.length" class="gv-list">
-          <li v-for="hit in hits.slice(0, 30)" :id="entryId(hit.term)" :key="hit.term.term" class="gv-e">
-            <GlossaryViewerEntry :term="hit.term" :glossary="glossary" :href="`#${entryId(hit.term)}`" :level="2" :marked="marked" :origin="originOf(hit.term)" />
+        <ol v-if="hits.length">
+          <li v-for="hit in hits.slice(0, 30)" :id="entryId(hit.term)" :key="hit.term.term">
+            <GlossaryViewerEntry :term="hit.term" :bad="badExamples(hit.term, glossary.matcher)" :casing="casingOf(hit.term, glossary.corpus)" :href="`#${entryId(hit.term)}`" :level="2" :query="q" :origin="originOf(hit.term)" />
           </li>
         </ol>
         <p v-if="hits.length > 30" class="gv-foot">+{{ hits.length - 30 }}</p>
@@ -187,24 +183,13 @@ function clearQuery(event: KeyboardEvent) {
   </div>
 </template>
 
-<style scoped>
-/* One grid at every width: field names right-aligned in a gutter, then the headword and every value on one left edge. */
-.gv {
-  --gv-fg: var(--ui-text-highlighted);
-  --gv-muted: var(--ui-text-muted);
-  --gv-line: var(--ui-border);
-  --gv-accent: var(--gl-cyan-text, var(--ui-primary));
-  --gv-avoid: var(--gl-coral, var(--ui-error));
-  container-type: inline-size;
-  color: var(--gv-fg);
-  font-size: 15px;
-  line-height: 1.5;
-}
+<style scoped src="../../../vue/entries.css"></style>
 
+<style scoped>
 .gv :deep(p) { margin: 0; text-wrap: pretty; }
 .gv :focus-visible { outline: 2px solid var(--gv-accent); outline-offset: 2px; border-radius: 4px; }
 
-.gv-in { max-width: 744px; margin: 0 auto; padding: 0 16px; }
+.gv-in { padding: 0 16px; }
 .gv-top .gv-in { padding-block: 12px; }
 /* The title row: 61px tall with its border, which the sticky letters and the entries' scroll margin count on. */
 .gv-bar {
@@ -238,26 +223,6 @@ function clearQuery(event: KeyboardEvent) {
 .gv-out { padding-bottom: 48px; transition: opacity .15s ease-out; }
 .gv.is-busy .gv-out { opacity: .5; }
 .gv-muted { color: var(--gv-muted); font-weight: 400; }
-
-.gv-head, .gv-e { display: grid; grid-template-columns: 80px minmax(0, 1fr); column-gap: 12px; align-content: start; }
-.gv-head > *, .gv-e > :deep(.gv-hw) { grid-column: 2; }
-.gv :deep(.gv-rows) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: 6px; align-items: baseline; margin: 6px 0 0; }
-.gv :deep(.gv-rows:empty) { display: none; }
-.gv :deep(.gv-rows dt) { grid-column: 1; text-align: right; white-space: nowrap; font-size: 13px; color: var(--gv-muted); }
-.gv :deep(.gv-rows dd) { grid-column: 2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.gv :deep(.gv-rows a) {
-  color: inherit;
-  text-decoration: underline color-mix(in oklab, var(--gv-muted) 55%, transparent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-.gv :deep(.gv-rows a:hover) { color: var(--gv-accent); text-decoration-color: currentColor; }
-
-/* Field names stay faint until you point at their entry. Touch screens keep them readable. */
-@media (hover: hover) {
-  .gv-e :deep(dt) { opacity: .4; transition: opacity .15s ease-out; }
-  .gv-e:is(:hover, :focus-within) :deep(dt) { opacity: 1; }
-}
 
 .gv-head { padding: 20px 0 12px; }
 .gv-title { min-width: 0; margin: 0; font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
@@ -305,8 +270,7 @@ function clearQuery(event: KeyboardEvent) {
 }
 .gv-pick a:hover { color: var(--gv-accent); text-decoration-color: currentColor; }
 
-.gv-list { margin: 0; padding: 0; list-style: none; }
-.gv-e { padding: 20px 0; scroll-margin-top: calc(var(--gv-top, 0px) + 72px); }
+
 .gv-foot { margin-top: 20px !important; padding-left: 92px; font-size: 14px; color: var(--gv-muted); font-variant-numeric: tabular-nums; }
 .gv-letter {
   position: sticky;
@@ -322,12 +286,6 @@ function clearQuery(event: KeyboardEvent) {
 
 /* Narrow: no gutter. Each field name sits above its value, like a form label. */
 @container (max-width: 559px) {
-  .gv-head, .gv-e { grid-template-columns: minmax(0, 1fr); }
-  .gv-head > *, .gv-e > :deep(.gv-hw) { grid-column: 1; }
-  .gv :deep(.gv-rows) { grid-template-columns: minmax(0, 1fr); row-gap: 0; margin-top: 2px; }
-  .gv :deep(.gv-rows dt) { margin-top: 10px; text-align: left; font-size: 12px; line-height: 1.3; }
-  .gv :deep(.gv-rows dd) { grid-column: 1; }
-  .gv-e :deep(dt) { opacity: 1; }
   .gv .gv-problems { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 4px; }
   .gv .gv-problems dt { margin-top: 0; font-size: 13px; line-height: inherit; }
   .gv .gv-problems dd { grid-column: 2; }
@@ -336,12 +294,5 @@ function clearQuery(event: KeyboardEvent) {
   .gv-bar-row { gap: 8px; padding-left: 0; }
   .gv-title { font-size: 20px; }
   .gv-q { flex: 1 1 0; min-width: 0; font-size: 16px; }
-}
-
-/* Wide: two columns, entries running down the first and then the second, like a printed dictionary. */
-@container (min-width: 1100px) {
-  .gv-in { max-width: 1320px; }
-  .gv-list { columns: 2; column-gap: 64px; }
-  .gv-e { break-inside: avoid; }
 }
 </style>
