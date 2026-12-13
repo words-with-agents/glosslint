@@ -1,6 +1,6 @@
 import type { OperationContributionEntry } from "@vite-hub/runtime/operations";
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkFiles, collectFiles } from "./cli-check.ts";
 import { loadCorpus } from "./cli-corpus.ts";
@@ -12,6 +12,17 @@ interface Options {
   glossary?: string;
   corpus?: string;
 }
+
+const reportDeny = "**/.vitehub/glosslint/**";
+const defaultDeny = [
+  ".env",
+  ".env.*",
+  "*.{crt,pem,key,p12,pfx,cer,der}",
+  ".npmrc",
+  ".yarnrc.yml",
+  "**/.git/**",
+];
+const maxDetailBytes = 256 * 1024;
 
 const section = {
   id: "glosslint",
@@ -25,7 +36,7 @@ const section = {
       { key: "term", label: "Term" },
       { key: "count", label: "Findings" },
     ],
-    notice: "Checked when the app started or was built. Open a term to see its first 50 findings.",
+    notice: "Checked when the app started or was built. Open a term to see up to 50 findings.",
     detail: {
       kind: "spec",
       version: 1,
@@ -66,7 +77,7 @@ async function report(root: string, options: Options) {
     Map.groupBy(findings, (finding) => finding.term.term),
     ([id, group]) => {
       const { description, nuance } = group[0]!.term;
-      return {
+      const term = {
         id,
         description,
         nuance,
@@ -80,6 +91,17 @@ async function report(root: string, options: Options) {
           end,
         })),
       };
+      const findings = term.findings.splice(0);
+      const size = () => Buffer.byteLength(JSON.stringify(term));
+      if (size() > maxDetailBytes) term.nuance = undefined;
+      if (size() > maxDetailBytes) term.description = undefined;
+      let bytes = size();
+      for (const finding of findings) {
+        bytes += Buffer.byteLength(JSON.stringify(finding)) + (term.findings.length ? 1 : 0);
+        if (bytes > maxDetailBytes) break;
+        term.findings.push(finding);
+      }
+      return term;
     },
   ).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
 }
@@ -87,13 +109,45 @@ async function report(root: string, options: Options) {
 export default function glosslintConsole(options: Options) {
   const root =
     options.root instanceof URL ? fileURLToPath(options.root) : resolve(options.root ?? ".");
+  const module = resolve(root, ".vitehub/glosslint/operations.mjs");
   return {
     name: "glosslint",
+    config: {
+      order: "post" as const,
+      handler(
+        config: { server?: { fs?: { deny?: string[] } } },
+        { command }: { command: "build" | "serve" },
+      ) {
+        if (command === "serve") {
+          const fs = ((config.server ??= {}).fs ??= {});
+          fs.deny = [...new Set([...(fs.deny ?? defaultDeny), reportDeny])];
+        }
+      },
+    },
+    configResolved(config: {
+      command: "build" | "serve";
+      publicDir: string;
+      server: { fs: { strict: boolean; deny: string[] } };
+    }) {
+      if (
+        config.command === "serve" &&
+        (!config.server.fs.strict || !config.server.fs.deny.includes(reportDeny))
+      ) {
+        throw new Error("glosslint: Vite's strict filesystem protection must deny the report.");
+      }
+      if (config.publicDir) {
+        const path = relative(config.publicDir, module);
+        if (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path)) {
+          throw new Error(
+            "glosslint: The generated report must be outside Vite's public directory.",
+          );
+        }
+      }
+    },
     vitehub: {
       consoleSections: [section],
       async operations(): Promise<OperationContributionEntry[]> {
         const terms = await report(root, options);
-        const module = resolve(root, ".vitehub/glosslint/operations.mjs");
         await mkdir(dirname(module), { recursive: true });
         await writeFile(
           module,

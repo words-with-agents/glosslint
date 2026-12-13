@@ -51,6 +51,6 @@ Include `glosslint:read` in the sections your [Console authorization callback](h
 - `files` takes files, folders or glob patterns relative to `root`. Folders include Markdown, MDX and plain text, just like [glosslint check](/integrations/cli#check).
 - The plugin reads `.agents/glossary.md` under `root`. Set `glossary` to another path or `corpus` to a corpus module.
 
-The table counts all findings. A term opens its definition and the first 50 findings in file order. Each shows the file, line, column and flagged text, plus a reason and replacement when available. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
+The table counts all findings. A term opens its definition and up to 50 findings in file order. The Console detail size limit can reduce how much is shown. Each finding shows the file, line, column and flagged text, plus a reason and replacement when available. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
 
-The plugin writes the report to `.vitehub/glosslint/operations.mjs` for the server build. Keep `.vitehub/` out of version control. The server needs no source files and Console never edits them. Restart the dev server or rebuild after editing your copy or glossary.
+The plugin writes the report to `.vitehub/glosslint/operations.mjs` for the server build. Keep `.vitehub/` out of version control and outside any public asset directory. The plugin denies client access to the report through Vite's dev server and requires `server.fs.strict` to stay enabled (the Vite default). The server needs no source files and Console never edits them. Restart the dev server or rebuild after editing your copy or glossary.
