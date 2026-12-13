@@ -1,0 +1,56 @@
+---
+title: ViteHub Console
+description: See which terms need attention, where glosslint found them, and why it suggests a change.
+navigation.order: 7
+icon: i-lucide-book-open-check
+---
+
+Open **More → Glosslint** in ViteHub Console to see one row per term with findings. In the [bike example](https://github.com/words-with-agents/glosslint/tree/main/examples/basic), open **Dock** to see why `rack` in `docs/guide/riding.md:3:56` should be `dock`. A dock is a powered stand that locks one bike. A rack has no power.
+
+## Add the plugin
+
+Use a version of ViteHub that supports [plugin sections](https://github.com/vite-hub/vitehub/pull/6927). The adapter needs Node.js 24.15 or later and two optional peers.
+
+```sh
+pnpm add -D glosslint @vite-hub/runtime valibot
+```
+
+Add the plugin alongside ViteHub in your existing Vite config. Keep your Console access policy in place.
+
+```ts [vite.config.ts]
+import glosslintConsole from 'glosslint/vitehub'
+import { defineConfig } from 'vite'
+import { vitehub } from 'vite-hub'
+
+export default defineConfig({
+  plugins: [
+    vitehub({ console: { authorize: './server/console-authorize.ts' } }),
+    glosslintConsole({ root: import.meta.dirname, files: ['docs'] }),
+  ],
+})
+```
+
+In a Nuxt app that already uses ViteHub, put the same plugin in `vite.plugins`.
+
+```ts [nuxt.config.ts]
+import glosslintConsole from 'glosslint/vitehub'
+
+export default defineNuxtConfig({
+  modules: ['vite-hub/nuxt'],
+  vite: {
+    plugins: [glosslintConsole({ root: import.meta.dirname, files: ['docs'] })],
+  },
+})
+```
+
+Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. It covers both `glosslint.list` and `glosslint.get`. Everyone with that grant can read the entire report.
+
+## Choose what to check
+
+- `root` is the project folder. It defaults to the current working directory.
+- `files` takes files, folders or glob patterns relative to `root`. Folders include Markdown, MDX and plain text, just like [glosslint check](/integrations/cli#check).
+- The plugin reads `.agents/glossary.md` under `root`. Set `glossary` to another path or `corpus` to a corpus module.
+
+The table counts all findings. A term opens its definition and up to 50 findings in file order. The Console detail size limit can reduce how much is shown. Each finding shows the file, line, column and flagged text, plus a reason and replacement when available. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
+
+The plugin writes the report to `.vitehub/glosslint/operations.mjs` for the server build. Keep `.vitehub/` out of version control and outside any public asset directory. The plugin denies client access to the report through Vite's dev server and requires `server.fs.strict` to stay enabled (the Vite default). The server needs no source files and Console never edits them. Restart the dev server or rebuild after editing your copy or glossary.

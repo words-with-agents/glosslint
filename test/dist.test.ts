@@ -75,6 +75,8 @@ describe("dist", { timeout: 60_000 }, () => {
       "glosslint/oxlint",
       "glosslint/x18n",
       "glosslint/nuxt",
+      "glosslint/vitehub",
+      "glosslint/vitehub/operations",
     ])
       expect(exportsOf(entry)).toEqual(["default"]);
     for (const entry of ["glosslint/presets/tech", "glosslint/presets/inclusive"])
@@ -89,10 +91,50 @@ describe("dist", { timeout: 60_000 }, () => {
       "./oxlint",
       "./x18n",
       "./nuxt",
+      "./vitehub",
+      "./vitehub/operations",
       "./presets/tech",
       "./presets/inclusive",
       "./package.json",
     ]);
+  });
+
+  it("loads the generated Console operations without the checked files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-dist-console-"));
+    try {
+      cpSync(join(root, "examples/basic"), dir, { recursive: true });
+      mkdirSync(join(dir, "node_modules"));
+      symlinkSync(root, join(dir, "node_modules/glosslint"), "junction");
+      const script = `
+        import glosslint from "glosslint/vitehub";
+        import { rmSync } from "node:fs";
+        import { pathToFileURL } from "node:url";
+        const plugin = glosslint({ files: ["docs"] });
+        const [entry] = await plugin.vitehub.operations();
+        rmSync("docs", { recursive: true });
+        rmSync(".agents", { recursive: true });
+        const { default: [list, get] } = await import(pathToFileURL(entry.module));
+        console.log(JSON.stringify([list.run(), get.run({ id: "Dock" }), get.run({ id: "missing" })]));
+      `;
+      const [rows, dock, missing] = JSON.parse(
+        execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+          cwd: dir,
+          encoding: "utf8",
+        }),
+      );
+      expect(rows).toContainEqual({ id: "Dock", term: "Dock", count: 1 });
+      expect(dock.findings).toMatchObject([
+        {
+          location: "docs/guide/riding.md:3:56",
+          why: "Racks are unpowered.",
+          label: "Suggestion",
+          change: "rack → dock",
+        },
+      ]);
+      expect(missing).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("runs the CLI from its bin", () => {

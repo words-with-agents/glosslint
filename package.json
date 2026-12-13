@@ -52,6 +52,12 @@
       "nuxt": [
         "./dist/nuxt.d.mts"
       ],
+      "vitehub": [
+        "./dist/vitehub.d.mts"
+      ],
+      "vitehub/operations": [
+        "./dist/vitehub/operations.d.mts"
+      ],
       "presets/tech": [
         "./dist/presets/tech.d.mts"
       ],
@@ -83,6 +89,14 @@
     "./nuxt": {
       "types": "./dist/nuxt.d.mts",
       "default": "./dist/nuxt.mjs"
+    },
+    "./vitehub": {
+      "types": "./dist/vitehub.d.mts",
+      "default": "./dist/vitehub.mjs"
+    },
+    "./vitehub/operations": {
+      "types": "./dist/vitehub/operations.d.mts",
+      "default": "./dist/vitehub/operations.mjs"
     },
     "./presets/tech": {
       "types": "./dist/presets/tech.d.mts",
@@ -128,6 +142,7 @@
     "@nuxt/kit": "^4.7.0",
     "@nuxt/schema": "^4.7.0",
     "@types/node": "^26.6.10",
+    "@vite-hub/runtime": "^0.12.0",
     "@x18n/core": "^0.1.14",
     "case-police": "2.2.1",
     "eslint": "^10.15.0",
@@ -138,6 +153,7 @@
     "tsrs": "7.1.0-beta.tsrs5",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
+    "valibot": "^1.5.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-doctor": "^0.3.3",
     "vite-plus": "^1.8.0",
@@ -145,12 +161,17 @@
   },
   "peerDependencies": {
     "@nuxt/kit": ">=4.0.0",
+    "@vite-hub/runtime": ">=0.12.0",
     "@x18n/core": ">=0.1.14",
     "eslint": ">=9.15.0",
-    "oxlint": ">=1.94.0"
+    "oxlint": ">=1.94.0",
+    "valibot": ">=1.5.0"
   },
   "peerDependenciesMeta": {
     "@nuxt/kit": {
+      "optional": true
+    },
+    "@vite-hub/runtime": {
       "optional": true
     },
     "@x18n/core": {
@@ -160,6 +181,9 @@
       "optional": true
     },
     "oxlint": {
+      "optional": true
+    },
+    "valibot": {
       "optional": true
     }
   },
