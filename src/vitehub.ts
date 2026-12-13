@@ -4,6 +4,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkFiles, collectFiles } from "./cli-check.ts";
 import { loadCorpus } from "./cli-corpus.ts";
+import { avoidsOf, entryFields } from "./glossary-entry.ts";
 import operations from "./vitehub/operations.ts";
 
 interface Options {
@@ -22,7 +23,7 @@ const defaultDeny = [
   ".yarnrc.yml",
   "**/.git/**",
 ];
-const maxDetailBytes = 256 * 1024;
+const maxEntryBytes = 256 * 1024;
 
 const section = {
   id: "glosslint",
@@ -32,40 +33,14 @@ const section = {
   view: {
     kind: "operation-view",
     operation: "glosslint.list",
+    layout: "entries",
     columns: [
       { key: "term", label: "Term" },
-      { key: "count", label: "Findings" },
+      ...entryFields,
+      { key: "avoid", label: "Avoid" },
+      { key: "findings", label: "Findings" },
     ],
-    notice: "Checked when the app started or was built. Open a term to see up to 50 findings.",
-    detail: {
-      kind: "spec",
-      version: 1,
-      operation: "glosslint.get",
-      spec: {
-        root: "term",
-        elements: {
-          term: { type: "Stack", props: {}, children: ["description", "nuance", "uses"] },
-          description: { type: "Text", props: { text: { $state: "/description" } } },
-          nuance: { type: "Text", props: { text: { $state: "/nuance" } } },
-          uses: {
-            type: "Stack",
-            props: {},
-            repeat: { statePath: "/findings" },
-            children: ["finding"],
-          },
-          finding: {
-            type: "Section",
-            props: { title: { $item: "/location" } },
-            children: ["change", "why"],
-          },
-          change: {
-            type: "KeyValue",
-            props: { label: { $item: "/label" }, value: { $item: "/change" } },
-          },
-          why: { type: "Text", props: { text: { $item: "/why" } } },
-        },
-      },
-    },
+    notice: "Checked at startup or build time. Each term shows up to 50 findings.",
   },
 } as const;
 
@@ -73,37 +48,43 @@ async function report(root: string, options: Options) {
   const loaded = await loadCorpus(root, options);
   const files = options.files.length ? await collectFiles(options.files, root, loaded) : [];
   const { findings } = checkFiles(files, root, loaded);
-  return Array.from(
-    Map.groupBy(findings, (finding) => finding.term.term),
-    ([id, group]) => {
-      const { description, nuance } = group[0]!.term;
-      const term = {
+  const byTerm = Map.groupBy(findings, (finding) => finding.term.term);
+  return loaded.corpus.terms
+    .flatMap((term) => {
+      const id = term.term;
+      const group = byTerm.get(id);
+      if (!group) return [];
+      const avoid = avoidsOf(term);
+      const findings = group.slice(0, 50).map(({ file, line, column, text, fix }) => {
+        const label = !fix ? "Review" : fix.kind === "autofix" ? "Autofix" : "Suggestion";
+        const change = fix ? `${text} → ${fix.replace}` : text;
+        return `${change} · ${label}\n${file}:${line}:${column}`;
+      });
+      const entry = {
         id,
-        description,
-        nuance,
+        term: term.abbr?.length ? `${id} (${term.abbr.join(", ")})` : id,
+        description: term.description,
+        nuance: term.nuance,
+        why: term.why,
+        avoid: avoid.map(({ word, why }) => (why ? `${word} · ${why}` : word)).join("\n"),
         count: group.length,
-        findings: group.slice(0, 50).map(({ file, line, column, text, why, fix, start, end }) => ({
-          location: `${file}:${line}:${column}`,
-          label: !fix ? "Review" : fix.kind === "autofix" ? "Autofix" : "Suggestion",
-          change: fix ? `${text} → ${fix.replace}` : text,
-          why: why === nuance ? undefined : why,
-          start,
-          end,
-        })),
+        findings: "",
       };
-      const findings = term.findings.splice(0);
-      const size = () => Buffer.byteLength(JSON.stringify(term));
-      if (size() > maxDetailBytes) term.nuance = undefined;
-      if (size() > maxDetailBytes) term.description = undefined;
-      let bytes = size();
-      for (const finding of findings) {
-        bytes += Buffer.byteLength(JSON.stringify(finding)) + (term.findings.length ? 1 : 0);
-        if (bytes > maxDetailBytes) break;
-        term.findings.push(finding);
+      const size = () => Buffer.byteLength(JSON.stringify(entry));
+      for (const key of ["avoid", "why", "nuance", "description"] as const) {
+        if (size() <= maxEntryBytes) break;
+        entry[key] = "";
       }
-      return term;
-    },
-  ).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
+      do {
+        const more = group.length - findings.length;
+        entry.findings = [...findings, more ? `${more} more in the CLI` : ""]
+          .filter(Boolean)
+          .join("\n\n");
+        if (size() <= maxEntryBytes) return [entry];
+      } while (findings.pop());
+      throw new Error("glosslint: The term name exceeds the Console entry size limit.");
+    })
+    .sort((a, b) => a.id.localeCompare(b.id, "en", { sensitivity: "base" }));
 }
 
 export default function glosslintConsole(options: Options) {

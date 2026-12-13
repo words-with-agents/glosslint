@@ -5,7 +5,8 @@ import { BLOCKING, type GlossaryProblem, readGlossary } from '../../../src/gloss
 import { check, createMatcher } from '../../../src/matcher.ts'
 import inclusive from '../../../src/presets/inclusive.ts'
 import tech from '../../../src/presets/tech.ts'
-import type { Avoid, CaseStyle, Corpus, Finding, Matcher, Term } from '../../../src/types.ts'
+import { avoidsOf } from '../../../src/glossary-entry.ts'
+import type { CaseStyle, Corpus, Finding, Matcher, Term } from '../../../src/types.ts'
 
 /** Where a glossary came from, as the header links it: `words-with-agents/glosslint · examples/basic`. */
 export interface GlossarySource {
@@ -75,8 +76,6 @@ export function loadGlossary(text: string, source?: GlossarySource): LoadedGloss
   for (const term of corpus.terms) (originOf(term) ? extra : own).push(term)
   return { ...base, blocked: false, corpus, matcher: createMatcher(corpus), own: own.sort(byName), extra: extra.sort(byName) }
 }
-
-export const avoidsOf = (term: Term): Avoid[] => (term.avoid ?? []).map(avoid => typeof avoid === 'string' ? { word: avoid } : avoid)
 
 /** The findings about `term` in one of its bad examples, to underline them. */
 export function badHits(glossary: LoadedGlossary, term: Term, example: string): Finding[] {

@@ -36,7 +36,6 @@ describe("glosslint/vitehub", () => {
       expect(isFileLoadingAllowed(config, normalizePath(join(root, "index.ts")))).toBe(true);
       expect(await entry!.load!()).toMatchObject([
         { name: "glosslint.list", section: "glosslint" },
-        { name: "glosslint.get", section: "glosslint" },
       ]);
     },
   );
@@ -58,12 +57,20 @@ describe("glosslint/vitehub", () => {
     const plugin = glosslintConsole({ root, files: ["docs", ".agents/glossary.md"] });
     const section = plugin.vitehub.consoleSections[0]!;
     expect(section.id).toBe("glosslint");
-    expect(section.view.detail).toMatchObject({ kind: "spec", version: 1 });
+    expect(section.view.layout).toBe("entries");
+    expect(section.view).not.toHaveProperty("detail");
+    expect(section.view.columns.map((column) => column.label)).toEqual([
+      "Term",
+      "What",
+      "How",
+      "Why",
+      "Avoid",
+      "Findings",
+    ]);
     const [entry] = await plugin.vitehub.operations();
     const reads = await entry!.load!();
     expect(reads).toMatchObject([
       { name: section.view.operation, kind: "read", section: "glosslint" },
-      { name: section.view.detail.operation, kind: "read", section: "glosslint" },
     ]);
     const result = await run(["check", "docs", "--format", "json"], root);
     const { findings } = JSON.parse(result.stdout);
@@ -77,7 +84,7 @@ describe("glosslint/vitehub", () => {
     }
   });
 
-  it("counts every occurrence, limits the detail and refreshes on the next build", async () => {
+  it("counts every occurrence, limits each entry and refreshes on the next build", async () => {
     const root = project();
     const file = join(root, "guide.md");
     const text = "Use a rack.\n\n".repeat(51);
@@ -86,6 +93,7 @@ describe("glosslint/vitehub", () => {
     const [entry] = await plugin.vitehub.operations();
     const source = readFileSync(entry!.module, "utf8");
     expect(source).toContain('"count":51');
+    expect(source).toContain("1 more in the CLI");
     expect(source.match(/guide\.md:/g)).toHaveLength(50);
     expect(readFileSync(file, "utf8")).toBe(text);
     writeFileSync(file, "Use a dock.");
@@ -93,12 +101,12 @@ describe("glosslint/vitehub", () => {
     expect(readFileSync(entry!.module, "utf8")).not.toContain("guide.md:");
   });
 
-  it("keeps detail within the Console byte limit while counting all findings", async () => {
+  it("bounds the entry size without repeating the glossary for every finding", async () => {
     const root = project();
     writeFileSync(join(root, "guide.md"), "Use a rack.\n\n".repeat(51));
     writeFileSync(
       join(root, "glossary.md"),
-      `## Dock\nWhat: A powered stand.\nAvoid:\n- rack: ${"🚲".repeat(1700)}\n`,
+      `## Dock\nWhat: A powered stand.\nAvoid:\n- rack: ${"🚲".repeat(66000)}\n`,
     );
     const plugin = glosslintConsole({ root, files: ["guide.md"], glossary: "glossary.md" });
     const [entry] = await plugin.vitehub.operations();
@@ -106,8 +114,8 @@ describe("glosslint/vitehub", () => {
     const terms = JSON.parse(source.split("export default operations(")[1]!.trim().slice(0, -1));
     const [dock] = terms;
     expect(dock.count).toBe(51);
-    expect(dock.findings.length).toBeGreaterThan(0);
-    expect(dock.findings.length).toBeLessThan(50);
+    expect(dock.findings.match(/guide\.md:/g)).toHaveLength(50);
+    expect(dock.findings).toContain("1 more in the CLI");
     expect(Buffer.byteLength(JSON.stringify(dock))).toBeLessThanOrEqual(256 * 1024);
   });
 });
