@@ -13,7 +13,7 @@ Every integration reads [`.agents/glossary.md`](/guide/glossary) by default, or 
 - **[Oxlint](/integrations/oxlint).** Checks JS, TS, Vue `<script>`, comments, and identifiers via Oxlint's alpha JS plugins without Vue templates or YAML, with autofixes via `oxlint --fix`.
 - **[x18n](/integrations/x18n).** Checks source-locale messages and hard-coded strings, fixes messages with `x18n check --fix`, and exports terms through `toX18nGlossary`.
 - **[CLI](/integrations/cli).** Checks Markdown, MDX, and plain text files read-only, and repairs `.agents/glossary.md` with `doctor --fix`.
-- **[ViteHub Console](/integrations/vitehub).** Review findings by term and open a term to see where it appears and why it was flagged.
+- **[ViteHub Console](/integrations/vitehub).** Read each term alongside its findings and search by word or file path.
 
 ## Typical setups
 

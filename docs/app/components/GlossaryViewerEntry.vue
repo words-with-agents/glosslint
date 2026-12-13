@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // One term of the glossary viewer: its headword, then a row per field in the glossary format's order.
 import type { Term } from '../../../src/types.ts'
-import { avoidsOf, badHits, casingOf, type LoadedGlossary, splitAt } from '~/glossary-viewer/model'
+import { avoidsOf, entryFields } from '../../../src/glossary-entry.ts'
+import { badHits, casingOf, type LoadedGlossary, splitAt } from '~/glossary-viewer/model'
 
 const props = defineProps<{
   term: Term
@@ -14,6 +15,10 @@ const props = defineProps<{
   origin?: string
 }>()
 
+const fields = computed(() => entryFields.flatMap(({ key, label }) => {
+  const text = props.term[key]
+  return text ? [{ label, text }] : []
+}))
 const avoid = computed(() => avoidsOf(props.term))
 const withReasons = computed(() => avoid.value.some(item => item.why))
 const bad = computed(() => (props.term.examples?.bad ?? []).map(example => splitAt(example, badHits(props.glossary, props.term, example))))
@@ -33,9 +38,10 @@ const forms = computed(() => byLocale(props.term.forms))
     <span v-if="origin" class="gv-tag">{{ origin }}</span>
   </div>
   <dl class="gv-rows">
-    <template v-if="term.description"><dt>What</dt><dd><GlossaryText :text="term.description" /></dd></template>
-    <template v-if="term.nuance"><dt>How</dt><dd><GlossaryText :text="term.nuance" /></dd></template>
-    <template v-if="term.why"><dt>Why</dt><dd><GlossaryText :text="term.why" /></dd></template>
+    <template v-for="field in fields" :key="field.label">
+      <dt>{{ field.label }}</dt>
+      <dd><GlossaryText :text="field.text" /></dd>
+    </template>
     <template v-if="avoid.length">
       <dt>Avoid</dt>
       <dd>

@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isFileLoadingAllowed, normalizePath, resolveConfig } from "vite";
+import { createServer, isFileLoadingAllowed, normalizePath, resolveConfig } from "vite";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import glosslintConsole from "../src/vitehub.ts";
 import { run } from "./cli/run.ts";
@@ -36,10 +36,30 @@ describe("glosslint/vitehub", () => {
       expect(isFileLoadingAllowed(config, normalizePath(join(root, "index.ts")))).toBe(true);
       expect(await entry!.load!()).toMatchObject([
         { name: "glosslint.list", section: "glosslint" },
-        { name: "glosslint.get", section: "glosslint" },
       ]);
     },
   );
+
+  it("loads the generated module in the server environment only", async () => {
+    const root = project();
+    const plugin = glosslintConsole({ root, files: ["docs"] });
+    const [entry] = await plugin.vitehub.operations();
+    const id = normalizePath(entry!.module);
+    const server = await createServer({
+      root,
+      configFile: false,
+      plugins: [plugin],
+      server: { middlewareMode: true, hmr: false, watch: null },
+      optimizeDeps: { noDiscovery: true },
+    });
+    try {
+      expect(await server.environments.ssr.pluginContainer.load(id)).toBe(readFileSync(id, "utf8"));
+      expect(await server.environments.client.pluginContainer.load(id)).toBeNull();
+      expect(isFileLoadingAllowed(server.config, id)).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
 
   it("rejects Vite configurations that could publish the report", async () => {
     const root = project();
@@ -58,12 +78,20 @@ describe("glosslint/vitehub", () => {
     const plugin = glosslintConsole({ root, files: ["docs", ".agents/glossary.md"] });
     const section = plugin.vitehub.consoleSections[0]!;
     expect(section.id).toBe("glosslint");
-    expect(section.view.detail).toMatchObject({ kind: "spec", version: 1 });
+    expect(section.view.layout).toBe("entries");
+    expect(section.view).not.toHaveProperty("detail");
+    expect(section.view.columns.map((column) => column.label)).toEqual([
+      "Term",
+      "What",
+      "How",
+      "Why",
+      "Avoid",
+      "Findings",
+    ]);
     const [entry] = await plugin.vitehub.operations();
     const reads = await entry!.load!();
     expect(reads).toMatchObject([
       { name: section.view.operation, kind: "read", section: "glosslint" },
-      { name: section.view.detail.operation, kind: "read", section: "glosslint" },
     ]);
     const result = await run(["check", "docs", "--format", "json"], root);
     const { findings } = JSON.parse(result.stdout);
@@ -77,7 +105,7 @@ describe("glosslint/vitehub", () => {
     }
   });
 
-  it("counts every occurrence, limits the detail and refreshes on the next build", async () => {
+  it("counts every occurrence, limits each entry and refreshes on the next build", async () => {
     const root = project();
     const file = join(root, "guide.md");
     const text = "Use a rack.\n\n".repeat(51);
@@ -86,6 +114,7 @@ describe("glosslint/vitehub", () => {
     const [entry] = await plugin.vitehub.operations();
     const source = readFileSync(entry!.module, "utf8");
     expect(source).toContain('"count":51');
+    expect(source).toContain("1 more in the CLI");
     expect(source.match(/guide\.md:/g)).toHaveLength(50);
     expect(readFileSync(file, "utf8")).toBe(text);
     writeFileSync(file, "Use a dock.");
@@ -93,12 +122,12 @@ describe("glosslint/vitehub", () => {
     expect(readFileSync(entry!.module, "utf8")).not.toContain("guide.md:");
   });
 
-  it("keeps detail within the Console byte limit while counting all findings", async () => {
+  it("bounds the entry size without repeating the glossary for every finding", async () => {
     const root = project();
     writeFileSync(join(root, "guide.md"), "Use a rack.\n\n".repeat(51));
     writeFileSync(
       join(root, "glossary.md"),
-      `## Dock\nWhat: A powered stand.\nAvoid:\n- rack: ${"🚲".repeat(1700)}\n`,
+      `## Dock\nWhat: A powered stand.\nAvoid:\n- rack: ${"🚲".repeat(66000)}\n`,
     );
     const plugin = glosslintConsole({ root, files: ["guide.md"], glossary: "glossary.md" });
     const [entry] = await plugin.vitehub.operations();
@@ -106,8 +135,8 @@ describe("glosslint/vitehub", () => {
     const terms = JSON.parse(source.split("export default operations(")[1]!.trim().slice(0, -1));
     const [dock] = terms;
     expect(dock.count).toBe(51);
-    expect(dock.findings.length).toBeGreaterThan(0);
-    expect(dock.findings.length).toBeLessThan(50);
+    expect(dock.findings.match(/guide\.md:/g)).toHaveLength(50);
+    expect(dock.findings).toContain("1 more in the CLI");
     expect(Buffer.byteLength(JSON.stringify(dock))).toBeLessThanOrEqual(256 * 1024);
   });
 });

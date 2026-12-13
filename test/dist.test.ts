@@ -113,25 +113,34 @@ describe("dist", { timeout: 60_000 }, () => {
         const [entry] = await plugin.vitehub.operations();
         rmSync("docs", { recursive: true });
         rmSync(".agents", { recursive: true });
-        const { default: [list, get] } = await import(pathToFileURL(entry.module));
-        console.log(JSON.stringify([list.run(), get.run({ id: "Dock" }), get.run({ id: "missing" })]));
+        const { default: [list] } = await import(pathToFileURL(entry.module));
+        console.log(JSON.stringify(list.run()));
       `;
-      const [rows, dock, missing] = JSON.parse(
+      const rows = JSON.parse(
         execFileSync(process.execPath, ["--input-type=module", "-e", script], {
           cwd: dir,
           encoding: "utf8",
         }),
       );
-      expect(rows).toContainEqual({ id: "Dock", term: "Dock", count: 1 });
-      expect(dock.findings).toMatchObject([
+      expect(rows).toMatchObject([
+        { id: "Apple Pay" },
         {
-          location: "docs/guide/riding.md:3:56",
-          why: "Racks are unpowered.",
-          label: "Suggestion",
-          change: "rack → dock",
+          id: "Day Pass",
+          count: 2,
+          findings: expect.stringContaining("day pass → Day Pass · Autofix"),
         },
+        {
+          id: "Dock",
+          term: "Dock",
+          description: "A powered stand where one bike is locked.",
+          nuance: "A station is a group of docks.",
+          avoid: "rack · Racks are unpowered.\nbay",
+          count: 1,
+          findings: "rack → dock · Suggestion\ndocs/guide/riding.md:3:56",
+        },
+        { id: "eBike" },
+        { id: "staffed" },
       ]);
-      expect(missing).toBeNull();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

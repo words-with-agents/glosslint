@@ -5,7 +5,7 @@ navigation.order: 7
 icon: i-lucide-book-open-check
 ---
 
-Open **More → Glosslint** in ViteHub Console to see one row per term with findings. In the [bike example](https://github.com/words-with-agents/glosslint/tree/main/examples/basic), open **Dock** to see why `rack` in `docs/guide/riding.md:3:56` should be `dock`. A dock is a powered stand that locks one bike. A rack has no power.
+Open **More → Glosslint** in ViteHub Console to read each term and its findings together. In the [bike example](https://github.com/words-with-agents/glosslint/tree/main/examples/basic), search for **rack**. The **Dock** entry explains why `rack` in `docs/guide/riding.md:3:56` should be `dock`. A dock is a powered stand that locks one bike. A rack has no power.
 
 ## Add the plugin
 
@@ -43,7 +43,7 @@ export default defineNuxtConfig({
 })
 ```
 
-Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. It covers both `glosslint.list` and `glosslint.get`. Everyone with that grant can read the entire report.
+Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. The `glosslint.list` operation returns the full report to anyone with that grant.
 
 ## Choose what to check
 
@@ -51,6 +51,6 @@ Include `glosslint:read` in the sections your [Console authorization callback](h
 - `files` takes files, folders or glob patterns relative to `root`. Folders include Markdown, MDX and plain text, just like [glosslint check](/integrations/cli#check).
 - The plugin reads `.agents/glossary.md` under `root`. Set `glossary` to another path or `corpus` to a corpus module.
 
-The table counts all findings. A term opens its definition and up to 50 findings in file order. The Console detail size limit can reduce how much is shown. Each finding shows the file, line, column and flagged text, plus a reason and replacement when available. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
+Entries appear in alphabetical order. Each entry uses the [glossary viewer](/viewer) fields **What**, **How**, **Why** and **Avoid** when present. Under **Findings**, you can read the suggested change and the file, line and column. Search matches terms, definitions, words to avoid and file paths. Each entry shows up to 50 findings in file order and counts the rest. The plugin limits each entry to 256 KiB and can omit long glossary fields. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
 
 The plugin writes the report to `.vitehub/glosslint/operations.mjs` for the server build. Keep `.vitehub/` out of version control and outside any public asset directory. The plugin denies client access to the report through Vite's dev server and requires `server.fs.strict` to stay enabled (the Vite default). The server needs no source files and Console never edits them. Restart the dev server or rebuild after editing your copy or glossary.
