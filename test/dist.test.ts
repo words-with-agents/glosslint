@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vite-plus/test";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -91,12 +92,51 @@ describe("dist", { timeout: 60_000 }, () => {
       "./oxlint",
       "./x18n",
       "./nuxt",
+      "./console",
       "./vitehub",
       "./vitehub/operations",
       "./presets/tech",
       "./presets/inclusive",
       "./package.json",
     ]);
+  });
+
+  it("ships the viewer as an ESM component with Vue as a peer", () => {
+    const code = readFileSync(new URL(import.meta.resolve("glosslint/console")), "utf8");
+    expect(code).toMatch(/from\s*["']vue["']/);
+    expect(code).toContain("console.css");
+    expect(code).not.toContain("__file");
+    expect(code).not.toContain(root);
+    expect(readFileSync(join(root, "dist/console.css"), "utf8")).toContain("gv-hw");
+  });
+
+  it("type-checks the published viewer with Vue but without the server peer", () => {
+    const project = mkdtempSync(join(tmpdir(), "glosslint-dist-viewer-"));
+    try {
+      const modules = join(project, "node_modules");
+      const installed = join(modules, "glosslint");
+      mkdirSync(installed, { recursive: true });
+      cpSync(join(root, "dist"), join(installed, "dist"), { recursive: true });
+      cpSync(join(root, "package.json"), join(installed, "package.json"));
+      symlinkSync(join(root, "node_modules/vue"), join(modules, "vue"), "junction");
+      const entry = join(project, "viewer.mts");
+      writeFileSync(entry, 'import viewer from "glosslint/console";\nexport default viewer;\n');
+      const program = ts.createProgram([entry], {
+        noEmit: true,
+        strict: true,
+        skipLibCheck: false,
+        types: [],
+        module: ts.ModuleKind.NodeNext,
+      });
+      const diagnostics = ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
+        getCurrentDirectory: () => project,
+        getCanonicalFileName: (file) => file,
+        getNewLine: () => "\n",
+      });
+      expect(diagnostics).toBe("");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it("loads the generated Console operations without the checked files", () => {
@@ -113,9 +153,7 @@ describe("dist", { timeout: 60_000 }, () => {
         const [entry] = await plugin.vitehub.operations();
         rmSync("docs", { recursive: true });
         rmSync(".agents", { recursive: true });
-        const { default: [list, component] } = await import(pathToFileURL(entry.module));
-        const code = component.run();
-        if (code.includes("./Console.vue") || !code.includes("gv-avoid") || !code.includes("gv-hw")) throw new Error("Missing compiled glossary entry");
+        const { default: [list] } = await import(pathToFileURL(entry.module));
         console.log(JSON.stringify(list.run()));
       `;
       const rows = JSON.parse(
