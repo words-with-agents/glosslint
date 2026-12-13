@@ -120,6 +120,27 @@ describe("glosslint/vitehub", () => {
     expect(readFileSync(entry!.module, "utf8")).not.toContain("guide.md:");
   });
 
+  it("shows header casing that matches the table header autofix", async () => {
+    const root = project();
+    writeFileSync(
+      join(root, "glossary.md"),
+      "# Glossary\n\nCasing: header upper\n\n## Ride history\nCasing: label as-written\n",
+    );
+    writeFileSync(join(root, "guide.md"), "| Ride history |\n| --- |\n| Recent trips |\n");
+    const plugin = glosslintConsole({ root, files: ["guide.md"], glossary: "glossary.md" });
+    const [entry] = await plugin.vitehub.operations();
+    const source = readFileSync(entry!.module, "utf8");
+    const [rideHistory] = JSON.parse(
+      source.split("export default operations(")[1]!.trim().slice(0, -1),
+    );
+    expect(rideHistory.findings).toContain("Ride history → RIDE HISTORY · Autofix");
+    expect(rideHistory.casing).toEqual([
+      { form: "Ride history", places: ["labels"] },
+      { form: "RIDE HISTORY", places: ["headers"] },
+      { form: "ride history", places: ["sentences"] },
+    ]);
+  });
+
   it("bounds the entry size without repeating the glossary for every finding", async () => {
     const root = project();
     writeFileSync(join(root, "guide.md"), "Use a rack.\n\n".repeat(51));

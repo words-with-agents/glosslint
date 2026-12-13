@@ -34,9 +34,16 @@ function protocolOf(href: string) {
 function render(node: Node): VNodeChild {
   if (typeof node === "string") return node;
   const attrs = safeAttrs(node);
-  const [tag, , ...children] = node;
+  const [tag, { href }, ...children] = node;
   const rendered = children.map(render);
-  return tag === "a" && !attrs ? rendered : h(tag!, attrs, rendered);
+  if (tag !== "a" || attrs) return h(tag!, attrs, rendered);
+  if (
+    props.disableLinks &&
+    typeof href === "string" &&
+    !(children.length === 1 && children[0] === href)
+  )
+    return [...rendered, ` (${href})`];
+  return rendered;
 }
 const Inline = () => nodes.value!.map(render);
 </script>

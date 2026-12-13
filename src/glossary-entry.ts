@@ -1,6 +1,6 @@
-import type { Avoid, CaseStyle, Corpus, Finding, Matcher, Term } from "./types.ts";
+import type { Avoid, Corpus, Finding, Matcher, Term } from "./types.ts";
 
-import { applyStyle } from "./matcher/forms.ts";
+import { applyStyle, caseStyle } from "./matcher/forms.ts";
 import { check } from "./matcher.ts";
 
 export const entryFields = [
@@ -45,18 +45,10 @@ export function casingOf(
   corpus: Pick<Corpus, "casing"> | undefined,
 ): { form: string; places: string[] }[] {
   if ((term.case ?? (term.casing ? "context" : undefined)) !== "context") return [];
-  const file = corpus?.casing ?? {};
-  const own = term.casing ?? {};
-  const label = own.label ?? file.label ?? "title";
-  const styles: [string, CaseStyle][] = [
-    ["labels", label],
-    ["headers", own.header ?? own.label ?? file.header ?? label],
-    ["sentences", own.sentence ?? file.sentence ?? "sentence"],
-  ];
   const forms = new Map<string, string[]>();
-  for (const [places, style] of styles) {
-    const form = applyStyle(style, term.term, places !== "sentences");
-    forms.set(form, [...(forms.get(form) ?? []), places]);
+  for (const kind of ["label", "header", "sentence"] as const) {
+    const form = applyStyle(caseStyle(term, corpus?.casing, kind), term.term, kind !== "sentence");
+    forms.set(form, [...(forms.get(form) ?? []), `${kind}s`]);
   }
   return [...forms].map(([form, places]) => ({ form, places }));
 }
