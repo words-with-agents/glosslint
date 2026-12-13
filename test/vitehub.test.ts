@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isFileLoadingAllowed, normalizePath, resolveConfig } from "vite";
+import { createServer, isFileLoadingAllowed, normalizePath, resolveConfig } from "vite";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import glosslintConsole from "../src/vitehub.ts";
 import { run } from "./cli/run.ts";
@@ -39,6 +39,27 @@ describe("glosslint/vitehub", () => {
       ]);
     },
   );
+
+  it("loads the generated module in the server environment only", async () => {
+    const root = project();
+    const plugin = glosslintConsole({ root, files: ["docs"] });
+    const [entry] = await plugin.vitehub.operations();
+    const id = normalizePath(entry!.module);
+    const server = await createServer({
+      root,
+      configFile: false,
+      plugins: [plugin],
+      server: { middlewareMode: true, hmr: false, watch: null },
+      optimizeDeps: { noDiscovery: true },
+    });
+    try {
+      expect(await server.environments.ssr.pluginContainer.load(id)).toBe(readFileSync(id, "utf8"));
+      expect(await server.environments.client.pluginContainer.load(id)).toBeNull();
+      expect(isFileLoadingAllowed(server.config, id)).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
 
   it("rejects Vite configurations that could publish the report", async () => {
     const root = project();

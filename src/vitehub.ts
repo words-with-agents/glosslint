@@ -1,10 +1,11 @@
 import type { OperationContributionEntry } from "@vite-hub/runtime/operations";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkFiles, collectFiles } from "./cli-check.ts";
 import { loadCorpus } from "./cli-corpus.ts";
 import { avoidsOf, entryFields } from "./glossary-entry.ts";
+import { toPosix } from "./posix.ts";
 import operations from "./vitehub/operations.ts";
 
 interface Options {
@@ -91,8 +92,15 @@ export default function glosslintConsole(options: Options) {
   const root =
     options.root instanceof URL ? fileURLToPath(options.root) : resolve(options.root ?? ".");
   const module = resolve(root, ".vitehub/glosslint/operations.mjs");
+  const moduleId = toPosix(module);
   return {
     name: "glosslint",
+    // Vite also applies the file deny list to its server module runner.
+    applyToEnvironment: (environment: { config: { consumer: string } }) =>
+      environment.config.consumer === "server",
+    load(id: string) {
+      if (id === moduleId) return readFile(module, "utf8");
+    },
     config: {
       order: "post" as const,
       handler(
