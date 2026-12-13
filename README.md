@@ -9,11 +9,11 @@
 
 <!-- /automd -->
 
-[![docs](https://comark-ui.onmax.me/badge.svg?label=docs&value=glosslint.loadsheet.dev)](https://glosslint.loadsheet.dev)
+[![docs](https://comark-ui.onmax.me/badge.svg?label=docs&value=glosslint.wordswithagents.com)](https://glosslint.wordswithagents.com)
 
 glosslint checks your product's vocabulary against one Markdown file, `.agents/glossary.md`. People and coding agents read that file directly, while ESLint, Oxlint, x18n and the CLI enforce it on code, source-locale messages and docs. Translated messages aren't checked: `toX18nGlossary` hands the terms, with any `translations` and `forms`, to x18n's glossary for translators, and `glosslint export --diglot <locale>` writes a locale's decisions, accepted forms and hints into its diglot glossary. Every finding carries the reason and meaning alongside the fix.
 
-[Docs](https://glosslint.loadsheet.dev) · [Installation](https://glosslint.loadsheet.dev/guide/installation) · [The glossary file](https://glosslint.loadsheet.dev/guide/glossary) · [ESLint](https://glosslint.loadsheet.dev/integrations/eslint) · [Oxlint](https://glosslint.loadsheet.dev/integrations/oxlint) · [x18n](https://glosslint.loadsheet.dev/integrations/x18n) · [CLI](https://glosslint.loadsheet.dev/integrations/cli) · [For agents](https://glosslint.loadsheet.dev/guide/agents)
+[Docs](https://glosslint.wordswithagents.com) · [Installation](https://glosslint.wordswithagents.com/guide/installation) · [The glossary file](https://glosslint.wordswithagents.com/guide/glossary) · [ESLint](https://glosslint.wordswithagents.com/integrations/eslint) · [Oxlint](https://glosslint.wordswithagents.com/integrations/oxlint) · [x18n](https://glosslint.wordswithagents.com/integrations/x18n) · [CLI](https://glosslint.wordswithagents.com/integrations/cli) · [For agents](https://glosslint.wordswithagents.com/guide/agents)
 
 ## The glossary
 
@@ -23,7 +23,7 @@ Write your product's terms in `.agents/glossary.md`. This excerpt comes from the
 ```md
 # Glossary
 
-<!-- Format and checks: https://glosslint.loadsheet.dev/guide/glossary -->
+<!-- Format and checks: https://glosslint.wordswithagents.com/guide/glossary -->
 
 The words the rider app and the help center use.
 
@@ -51,7 +51,7 @@ Case: context
 
 `eBike` gets `Case: exact` automatically because of its inner capital. `Day Pass (DP)` sets the abbreviation `DP` and enforces Title Case in labels and lowercase in sentences. Every runner reads `.agents/glossary.md` by default. When you need fields such as `skip` or `wholeLabel`, build a corpus with `defineCorpus` and pass it to the runner: `glosslint({ corpus })` in ESLint or x18n, `--corpus <module>` in the CLI.
 
-A monorepo can keep a glossary per folder: a package's `.agents/glossary.md` adds or replaces terms for its own subtree, and `Covers:` extends it to its docs page. `fromGlossaries()` gives each file the merged corpus of the glossaries above it; see [A glossary per folder](https://glosslint.loadsheet.dev/guide/glossary#a-glossary-per-folder).
+A monorepo can keep a glossary per folder: a package's `.agents/glossary.md` adds or replaces terms for its own subtree, and `Covers:` extends it to its docs page. `fromGlossaries()` gives each file the merged corpus of the glossaries above it; see [A glossary per folder](https://glosslint.wordswithagents.com/guide/glossary#a-glossary-per-folder).
 
 ## Install
 
@@ -81,12 +81,12 @@ Here is one finding from `examples/basic`:
 
 ## Where it checks
 
-- [ESLint](https://glosslint.loadsheet.dev/integrations/eslint): `glosslint()` reads `.agents/glossary.md` with no options and checks strings, comments and identifiers in JavaScript, TypeScript and Vue templates, plus YAML and JSON locale values.
-- [Nuxt and vue-i18n](https://glosslint.loadsheet.dev/integrations/nuxt): add `"glosslint/nuxt"` to `modules` and `eslint .` lints Vue, TypeScript and the `@nuxtjs/i18n` source locale through `@nuxt/eslint`. It also checks the glossary when Nuxt starts.
-- [Oxlint](https://glosslint.loadsheet.dev/integrations/oxlint): add `"glosslint/oxlint"` to `jsPlugins` in `.oxlintrc.json` to run the four rules on JavaScript, TypeScript and Vue `<script>` blocks (Oxlint JS plugins are alpha).
-- [x18n](https://glosslint.loadsheet.dev/integrations/x18n): check source-locale messages and hard-coded strings, and pass the corpus to `toX18nGlossary` for x18n's glossary.
-- [CLI](https://glosslint.loadsheet.dev/integrations/cli): checks Markdown, MDX and text files and fixes them with `--fix`, adopts a large docs tree with `--update-baseline` and `--baseline`, tests term examples, prints corpora and explains words from the terminal.
-- [ViteHub Console](https://glosslint.loadsheet.dev/integrations/vitehub): review findings by term and see the location, reason and suggested replacement for each one.
+- [ESLint](https://glosslint.wordswithagents.com/integrations/eslint): `glosslint()` reads `.agents/glossary.md` with no options and checks strings, comments and identifiers in JavaScript, TypeScript and Vue templates, plus YAML and JSON locale values.
+- [Nuxt and vue-i18n](https://glosslint.wordswithagents.com/integrations/nuxt): add `"glosslint/nuxt"` to `modules` and `eslint .` lints Vue, TypeScript and the `@nuxtjs/i18n` source locale through `@nuxt/eslint`. It also checks the glossary when Nuxt starts.
+- [Oxlint](https://glosslint.wordswithagents.com/integrations/oxlint): add `"glosslint/oxlint"` to `jsPlugins` in `.oxlintrc.json` to run the four rules on JavaScript, TypeScript and Vue `<script>` blocks (Oxlint JS plugins are alpha).
+- [x18n](https://glosslint.wordswithagents.com/integrations/x18n): check source-locale messages and hard-coded strings, and pass the corpus to `toX18nGlossary` for x18n's glossary.
+- [CLI](https://glosslint.wordswithagents.com/integrations/cli): checks Markdown, MDX and text files and fixes them with `--fix`, adopts a large docs tree with `--update-baseline` and `--baseline`, tests term examples, prints corpora and explains words from the terminal.
+- [ViteHub Console](https://glosslint.wordswithagents.com/integrations/vitehub): review findings by term and see the location, reason and suggested replacement for each one.
 
 ## Doctor
 
@@ -98,7 +98,7 @@ npx glosslint doctor --fix
 
 ## For agents
 
-Coding agents read `.agents/glossary.md` directly, so link it from `AGENTS.md`. When an agent is unsure which word to use, `glosslint explain "<word>"` prints the term, its meaning, its usage notes and the words to avoid. [For agents](https://glosslint.loadsheet.dev/guide/agents) covers the editing loop by `fix.kind`.
+Coding agents read `.agents/glossary.md` directly, so link it from `AGENTS.md`. When an agent is unsure which word to use, `glosslint explain "<word>"` prints the term, its meaning, its usage notes and the words to avoid. [For agents](https://glosslint.wordswithagents.com/guide/agents) covers the editing loop by `fix.kind`.
 
 ## License
 

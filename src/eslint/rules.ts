@@ -62,7 +62,7 @@ const messages: Record<FindingCode | "suggest", string> = {
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
 function docs(description: string): Rule.RuleMetaData["docs"] {
-  return { description, url: "https://glosslint.loadsheet.dev/integrations/eslint" };
+  return { description, url: "https://glosslint.wordswithagents.com/integrations/eslint" };
 }
 
 /**
