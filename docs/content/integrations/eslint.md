@@ -130,7 +130,7 @@ Checks how declared variable, function, parameter, class, and property names spl
 
 ### `glosslint/only-in`
 
-Reports a string that is the whole term in a file its [`Only in`](/guide/glossary#only-in) field does not list. It uses the same string positions as `glosslint/term`, but also checks code-shaped spellings of terms written with spaces or hyphens, such as `low-battery` for `Low Battery`. It skips text fragments of interpolated template literals and Vue text nodes with other content in the same element. It does nothing for a glossary with no `Only in` field.
+Reports a string that is the whole term in a file its [`Only in`](/guide/glossary#only-in) field does not list. It uses the same string positions as `glosslint/term`, but also checks code-shaped spellings of terms written with spaces or hyphens, such as `low-battery` for `Low Battery`. It skips text fragments of interpolated template literals and Vue text nodes with other content in the same element, except decorative siblings: `<svg aria-hidden="true">` and `<img alt="">`. It does nothing for a glossary with no `Only in` field.
 
 ```text
 "Low Battery" is only written in "app/components/BatteryBadge.vue" or "i18n/locales". Render `BatteryBadge`.

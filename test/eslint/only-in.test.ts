@@ -108,11 +108,22 @@ describe("only-in", () => {
   it.each([
     "Low Battery {{ units }}",
     "Low Battery <strong>detected</strong>",
+    'Low Battery <img alt="detected" />',
+    'Low Battery <img :alt="status" />',
     "{{ units }} Low Battery",
   ])("skips a Vue text fragment in %s without skipping a standalone sibling label", (text) => {
     const code = `<template><p>${text}</p>\n<p>Low Battery</p></template>`;
     expect(lint(code, "app/Card.vue")).toHaveLength(1);
   });
+
+  it.each(['<svg aria-hidden="true"><title>Icon</title></svg>', '<img alt="" />'])(
+    "reports a complete Vue label beside %s",
+    (decoration) => {
+      expect(lint(`<template><p>${decoration}Low Battery</p></template>`, "app/Card.vue")).toEqual([
+        '"Low Battery" is only written in "shared/battery.ts". Render `BatteryBadge`.',
+      ]);
+    },
+  );
 
   it("covers the string's text", () => {
     const code = `const label = "Low Battery";`;

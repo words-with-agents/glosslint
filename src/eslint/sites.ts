@@ -357,6 +357,26 @@ function elementName(node: Node): string | undefined {
   return undefined;
 }
 
+function isDecorativeElement(element: Node): boolean {
+  const tag = stringAt(element, "rawName") ?? stringAt(element, "name");
+  if (tag !== "svg" && tag !== "img") return false;
+  const startTag = nodeAt(element, "startTag");
+  const name = tag === "svg" ? "aria-hidden" : "alt";
+  const value = tag === "svg" ? "true" : "";
+  return (
+    startTag !== undefined &&
+    nodesAt(startTag, "attributes").some((attribute) => {
+      const literal = nodeAt(attribute, "value");
+      return (
+        !attribute.directive &&
+        attributeName(attribute) === name &&
+        literal?.type === "VLiteral" &&
+        literal.value === value
+      );
+    })
+  );
+}
+
 /** Builds the site of a Vue template text node. */
 function textSite(node: Node, source: string, decide: Decide): Site | undefined {
   const text = stringAt(node, "value");
@@ -367,7 +387,7 @@ function textSite(node: Node, source: string, decide: Decide): Site | undefined 
     nodesAt(node.parent, "children").some(
       (sibling) =>
         sibling !== node &&
-        (sibling.type === "VElement" ||
+        ((sibling.type === "VElement" && !isDecorativeElement(sibling)) ||
           (sibling.type === "VExpressionContainer" &&
             nodeAt(sibling, "expression") !== undefined) ||
           (sibling.type === "VText" && Boolean(stringAt(sibling, "value")?.trim()))),
