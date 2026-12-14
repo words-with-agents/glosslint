@@ -171,11 +171,12 @@ export interface ExplainMatch {
 }
 
 function mentionPattern(term: Term): RegExp {
-  const words = splitWords(term.term).map(escapeRegExp);
-  return new RegExp(
-    `(?<![\\p{L}\\p{N}])${words.join("[\\s\\-‐‑_]*")}(?:e?s)?(?![\\p{L}\\p{N}])`,
-    "iu",
-  );
+  // The ampersand of `Bike & Gear` is part of the term, so "Bike Gear" does not mention it.
+  const body = term.term
+    .split("&")
+    .map((part) => splitWords(part).map(escapeRegExp).join("[\\s\\-‐‑_]*"))
+    .join("\\s*&\\s*");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu");
 }
 
 /** Looks a key up as written, then as a plural ending in `s` or `es`. */

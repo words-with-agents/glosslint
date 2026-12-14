@@ -179,6 +179,14 @@ describe("explain", () => {
     expect(explainMatches(bike, "scooter")).toEqual([]);
   });
 
+  it("finds a term with an ampersand only in a phrase that writes it", () => {
+    const corpus = defineCorpus({ terms: [{ term: "Bike & Gear", case: "exact" }] });
+    const names = (query: string) => explainMatches(corpus, query).map((match) => match.term.term);
+    expect(names("About Bike & Gear")).toEqual(["Bike & Gear"]);
+    expect(names("the Bike&Gears page")).toEqual(["Bike & Gear"]);
+    expect(names("About Bike Gear")).toEqual([]);
+  });
+
   it("prints the meaning, nuance, avoid words, examples, links and related terms", () => {
     expect(explain(bike, "station")).toBe(`Station
   A group of docks at one address.
