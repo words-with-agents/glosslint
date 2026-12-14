@@ -112,7 +112,9 @@ function againstSlash(text: string, hit: { start: number; end: number }): boolea
 }
 
 const textGap = (between: string): boolean => WORD_GAP.test(between);
-const avoidGap = (between: string): boolean => WORD_GAP.test(between.replace(/^\./, ""));
+// periodsFit checks the original punctuation against the avoid phrase after lookup.
+const avoidGap = (between: string): boolean =>
+  textGap(between.replace(/^\./, "").replace("&", " "));
 
 /** A form of a term: as written, plural, or with `ed` or `ing`. */
 function findForm(state: MatcherState, key: string): Found<Entry> | undefined {
@@ -290,7 +292,6 @@ function checkText(state: MatcherState, text: string, kind: TextKind): Finding[]
   const acceptAvoid = (hit: Hit<AvoidEntry>) =>
     avoidFinding(state, text, hit, kind) ? hit : undefined;
   for (let index = 0; index < tokens.length;) {
-    // An avoid word may hold a period between words ("Approx. time").
     const hit = longest(text, tokens, index, state.avoidLimit, avoidGap, findAvoid, acceptAvoid);
     const finding = hit && avoidFinding(state, text, hit, kind);
     if (!hit || !finding) {

@@ -303,6 +303,16 @@ describe("AVOID", () => {
     expect(hits("on rental-start")).toEqual(["AVOID rental-start -> checkout"]);
   });
 
+  it("matches an ampersand only where the avoid phrase has one", () => {
+    const m = createMatcher(
+      defineCorpus({ terms: [{ term: "Shop", avoid: ["Bike & Gear", "Bikes & Gear"] }] }),
+    );
+    expect(hits("Visit Bike & Gear", undefined, m)).toEqual(["AVOID Bike & Gear -> Shop"]);
+    expect(hits("Bikes&Gear", undefined, m)).toEqual(["AVOID Bikes&Gear -> Shop"]);
+    expect(hits("Bike Gear", undefined, m)).toEqual([]);
+    expect(hits("rental & start")).toEqual([]);
+  });
+
   it("matches avoid words with two capitals in a row only as written", () => {
     expect(hits("Ask your SM")).toEqual(["AVOID SM -> Station Manager"]);
     expect(hits("Ask your sm or Sm")).toEqual([]);
