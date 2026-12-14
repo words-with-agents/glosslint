@@ -85,16 +85,32 @@ export function formPattern(form: string): string | undefined {
   return /^`\/(.*)\/`$/.exec(form)?.[1];
 }
 
+/** The parts of a path under the root, or `undefined` when it is rooted, names a drive or climbs out with `..`. */
+function partsUnderRoot(text: string): string[] | undefined {
+  const path = text.replaceAll("\\", "/");
+  if (path.startsWith("/") || /^[A-Za-z]:/.test(path)) return undefined;
+  const parts = path.split("/").filter((part) => part !== "" && part !== ".");
+  return parts.includes("..") ? undefined : parts;
+}
+
 /**
  * A `Covers` item as a folder relative to the root with `/` separators, `""` for the root itself, or
  * `undefined` when it is rooted or names a drive, climbs out with `..`, or is a glob.
  */
 export function coveredFolder(text: string): string | undefined {
-  const path = text.replaceAll("\\", "/");
-  if (path.startsWith("/") || /^[A-Za-z]:/.test(path)) return undefined;
-  const parts = path.split("/").filter((part) => part !== "" && part !== ".");
-  if (parts.some((part) => part === ".." || /[*?[\]{}]|[!+@]\([^)]*\)/.test(part)))
-    return undefined;
+  const parts = partsUnderRoot(text);
+  if (!parts || parts.some((part) => /[*?[\]{}]|[!+@]\([^)]*\)/.test(part))) return undefined;
+  return parts.join("/");
+}
+
+/**
+ * The path of an `Only in` item relative to the root with `/` separators, or `undefined` when it is
+ * rooted or names a drive, climbs out with `..`, is the root itself, or holds `*`, `?` or braces.
+ * Brackets stay, since a route file is named `[id].vue`.
+ */
+export function listedPath(text: string): string | undefined {
+  const parts = partsUnderRoot(text);
+  if (!parts || parts.length === 0 || parts.some((part) => /[*?{}]/.test(part))) return undefined;
   return parts.join("/");
 }
 

@@ -106,6 +106,8 @@ In [ESLint](/integrations/eslint) and [Oxlint](/integrations/oxlint), the findin
 | `GLOSSLINT_AVOID` | Text contains an avoid word. |
 | `GLOSSLINT_CASE` | Wrong capitalization for a term's casing rule or text kind. |
 
+[`glosslint/only-in`](/integrations/eslint#glosslintonly-in) reports with the `messageId` `GLOSSLINT_ONLY_IN`. It runs in ESLint and Oxlint only, so `glosslint check` never prints it.
+
 ## Fix kinds
 
 - `autofix`. Safe spelling or casing fix. [ESLint](/integrations/eslint), [Oxlint](/integrations/oxlint), and [x18n](/integrations/x18n) downgrade it to a suggestion when a `context` term's kind was guessed from text shape. See [Casing rules](/guide/casing).

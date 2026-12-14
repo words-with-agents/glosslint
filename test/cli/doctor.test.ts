@@ -41,7 +41,7 @@ describe("glosslint doctor", () => {
 
 [GLOSSLINT_G004] .agents/glossary.md:6: "Parents" is not a field.
 ├▶ term: Dock
-╰▶ fix: Use "What", "How", "Why", "Avoid", "Good", "Bad", "Links", "Case", "Casing", "Translations", "Forms" or "Hints", or reword the line so it does not start with "Parents:".
+╰▶ fix: Use "What", "How", "Why", "Avoid", "Only in", "Good", "Bad", "Links", "Case", "Casing", "Translations", "Forms" or "Hints", or reword the line so it does not start with "Parents:".
 
 [GLOSSLINT_G006] .agents/glossary.md:7: Case is "loud".
 ├▶ term: Dock

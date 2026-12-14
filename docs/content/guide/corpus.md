@@ -52,13 +52,14 @@ Write the corpus inline in the tool's config, or export it from any module and i
 
 ## TypeScript-only term fields
 
-Shared term fields (`term`, `abbr`, `description`, `nuance`, `why`, `avoid`, `examples`, `links`, `case`, `casing`, `translations`, `forms`) are documented in [The glossary file](/guide/glossary). `skip` exists only in `defineCorpus`, and `forms` and `translations` are written as objects here:
+Shared term fields (`term`, `abbr`, `description`, `nuance`, `why`, `avoid`, `onlyIn`, `examples`, `links`, `case`, `casing`, `translations`, `forms`) are documented in [The glossary file](/guide/glossary). `skip` exists only in `defineCorpus`, and `forms`, `translations` and `onlyIn` are written as objects here:
 
 | Property | What it does |
 | --- | --- |
 | `skip` | `["lower"]`, `["upper"]`, or both: whole-word casings that always pass (`tech` sets both so `github` and `GITHUB` pass while `Github` fails). |
 | `forms` | Locale forms such as `{ de: ["Dockingstation", "Dockingstationen"] }`, passed to [x18n](/integrations/x18n) and matched by `glosslint explain`. |
 | `translations` | Locale translations such as `{ de: "Dock" }`, passed to [x18n](/integrations/x18n). |
+| `onlyIn` | The files or folders that may write the term as a whole string, as `[{ path, why }]` with an absolute `path`, such as `fileURLToPath(new URL("./app/components/BatteryBadge.vue", import.meta.url))`. See [Only in](/guide/glossary#only-in). |
 
 In `.agents/glossary.md` they are the `Forms` and `Translations` fields ([Translations and forms](/guide/glossary#translations-and-forms)).
 

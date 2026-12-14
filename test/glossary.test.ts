@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { defineCorpus } from "../src/corpus.ts";
 import { GlosslintConfigError } from "../src/errors.ts";
@@ -535,7 +537,7 @@ Hints:
       code: "GLOSSLINT_G004",
       line: 5,
       why: '"Parents" is not a field.',
-      fix: 'Use "What", "How", "Why", "Avoid", "Good", "Bad", "Links", "Case", "Casing", "Translations", "Forms" or "Hints", or reword the line so it does not start with "Parents:".',
+      fix: 'Use "What", "How", "Why", "Avoid", "Only in", "Good", "Bad", "Links", "Case", "Casing", "Translations", "Forms" or "Hints", or reword the line so it does not start with "Parents:".',
       fixable: false,
       term: "Dock",
     });
@@ -585,6 +587,87 @@ Hints:
       "GLOSSLINT_G009 8",
     ]);
     expect(result.corpus).toBeDefined();
+  });
+});
+
+describe("Only in", () => {
+  const head = "# Glossary\n\n## Low Battery\n";
+  const problems = (field: string) =>
+    readGlossary(`${head}${field}\n`).problems.map((problem) => `${problem.code} ${problem.why}`);
+
+  /** A project with `files` and a glossary at `glossary` whose one term has `field`. */
+  function project(field: string, glossary = ".agents/glossary.md", files = ["shared/battery.ts"]) {
+    const root = mkdtempSync(join(tmpdir(), "glosslint-only-in-"));
+    for (const [path, text] of [
+      [glossary, `${head}${field}\n`],
+      ...files.map((file) => [file, ""]),
+    ]) {
+      mkdirSync(join(root, path!, ".."), { recursive: true });
+      writeFileSync(join(root, path!), text!);
+    }
+    return { root, file: join(root, glossary) };
+  }
+
+  it("reads paths and reasons as absolute paths under the folder that holds .agents", () => {
+    const { root, file } = project(
+      "Only in:\n- shared/battery.ts: Render `BatteryBadge`.\n- app/pages/[id].vue",
+      ".agents/glossary.md",
+      ["shared/battery.ts", "app/pages/[id].vue"],
+    );
+    try {
+      expect(fromGlossary(file).terms[0]?.onlyIn).toEqual([
+        { path: join(root, "shared/battery.ts"), why: "Render `BatteryBadge`." },
+        { path: join(root, "app/pages/[id].vue") },
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("starts from the glossary's own folder when it is not in .agents", () => {
+    const { root, file } = project("Only in: shared", "docs/glossary.md", ["docs/shared/a.ts"]);
+    try {
+      expect(fromGlossary(file).terms[0]?.onlyIn).toEqual([{ path: join(root, "docs/shared") }]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("throws GLOSSLINT_C013 for a path with no file or folder", () => {
+    const { root, file } = project("Only in: shared/batery.ts");
+    try {
+      const error = thrown(file);
+      expect(error.code).toBe("GLOSSLINT_C013");
+      expect(error.why).toMatch(
+        /glossary\.md:3: "Low Battery" is only in shared\/batery\.ts, which does not exist\.$/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("gives a glossary read from text no onlyIn, since it has no folder", () => {
+    const result = readGlossary(`${head}Only in: shared/battery.ts\n`);
+    expect(result.problems).toEqual([]);
+    expect(result.corpus?.terms[0]).toEqual({ term: "Low Battery" });
+  });
+
+  it("reports a path that is absolute, climbs out, is the root or is a glob as G006", () => {
+    for (const path of ["/shared/battery.ts", "C:/battery.ts", "../battery.ts", ".", "app/**"])
+      expect(problems(`Only in: ${path}`), path).toEqual([
+        `GLOSSLINT_G006 "${path}" in Only in is not a file or folder under the root.`,
+      ]);
+  });
+
+  it("reports a mistyped Only in instead of joining it to the field above", () => {
+    expect(problems("What: A bike that needs charging.\nOnly on: shared/battery.ts")).toEqual([
+      'GLOSSLINT_G002 "Only on" is not a field; "Only in" is.',
+    ]);
+  });
+
+  it("puts Only in after Avoid in the canonical form", () => {
+    const text = `${head}Only in: shared/battery.ts\nAvoid: Flat\n`;
+    expect(readGlossary(text).fixed).toBe(`${head}Avoid: Flat\nOnly in: shared/battery.ts\n`);
   });
 });
 

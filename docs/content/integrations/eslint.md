@@ -114,6 +114,7 @@ export default [
 | `glosslint/avoid`      | error    | `GLOSSLINT_AVOID` in strings                  | suggestion                                                   |
 | `glosslint/comment`    | error    | all three codes in comments                   | autofix for spelling and casing, suggestion for avoid words  |
 | `glosslint/identifier` | warn     | how a declared name splits into words         | none, the message names the rename                           |
+| `glosslint/only-in`    | error    | `GLOSSLINT_ONLY_IN` in strings                | none, the message names the files that hold the term         |
 
 ### `glosslint/term` and `glosslint/avoid`
 
@@ -126,6 +127,16 @@ Checks line, block, and Vue HTML comments for spellings, avoid words, and `exact
 ### `glosslint/identifier`
 
 Checks how declared variable, function, parameter, class, and property names split multi-word non-`exact` terms, keeping camel, snake, kebab, or `SCREAMING_SNAKE` style. It skips shorthand destructuring, never autofixes, and checks avoid words only when `identifierAvoid` is `true`.
+
+### `glosslint/only-in`
+
+Reports a string that is the whole term in a file its [`Only in`](/guide/glossary#only-in) field does not list. It reads the same strings as `glosslint/term` and skips the same ones, and does nothing for a glossary with no `Only in` field.
+
+```text
+"Low Battery" is only written in "app/components/BatteryBadge.vue" or "i18n/locales". Render `BatteryBadge`.
+```
+
+Paths are printed relative to ESLint's working directory. A file with no path on disk, such as text piped to `eslint --stdin`, is not checked.
 
 ## Message format
 
