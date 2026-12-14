@@ -51,7 +51,7 @@ function compileTerms(corpus: Corpus) {
       trail,
     };
     terms.set(key, entry);
-    if (entry.mode === "exact") keep.add(key);
+    if (entry.mode === "exact") for (const part of key.split("&")) keep.add(part);
     maxWords = Math.max(maxWords, entry.words.length);
     for (const abbr of term.abbr ?? []) {
       const abbrKey = termKey(abbr);
@@ -65,7 +65,7 @@ function compileTerms(corpus: Corpus) {
         lead: parts.lead,
         trail: parts.trail,
       });
-      keep.add(abbrKey);
+      for (const part of abbrKey.split("&")) keep.add(part);
       maxWords = Math.max(maxWords, words.length);
     }
   }
@@ -98,7 +98,7 @@ function compileAvoids(
         caseSensitive: /\p{Lu}{2}/u.test(word),
         ending: endingOf(word, entry.canonical),
       });
-      maxAvoidWords = Math.max(maxAvoidWords, splitWords(word.replaceAll("&", " ")).length);
+      maxAvoidWords = Math.max(maxAvoidWords, splitWords(word).length);
     }
   }
   return { avoids, maxAvoidWords };

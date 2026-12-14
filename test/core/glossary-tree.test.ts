@@ -354,6 +354,21 @@ describe("doctorGlossaries", () => {
     ]);
   });
 
+  it("reports a same-depth conflict even when an Only in path is missing", () => {
+    const root = project({
+      a: "Covers: b\n\n## Dock\nOnly in: missing.ts\n",
+      b: "## Dock\n",
+    });
+    const { reports } = doctorGlossaries({ root });
+    expect(reports.flatMap(({ problems }) => problems.map(({ code }) => code))).toEqual([
+      "GLOSSLINT_C013",
+      "GLOSSLINT_G010",
+    ]);
+    expect(() => fromGlossaries({ root })).toThrow(
+      expect.objectContaining({ code: "GLOSSLINT_C013" }),
+    );
+  });
+
   it("lists a dropped term once, at the glossary that drops it", () => {
     const root = project({
       "": "## Job\n",

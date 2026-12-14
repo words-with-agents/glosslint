@@ -69,7 +69,11 @@ export function readGlossaryFile(
     }
   }
   if (problems.some((problem) => problem.code === CONFIG_ERRORS.onlyInMissing))
-    return { problems: problems.sort((a, b) => a.line - b.line), fixed: result.fixed };
+    return {
+      problems: problems.sort((a, b) => a.line - b.line),
+      fixed: result.fixed,
+      layer: result.layer,
+    };
   return result;
 }
 

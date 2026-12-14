@@ -56,6 +56,25 @@ describe("glosslint check", () => {
     }
   });
 
+  it("does not autofix a plain avoid phrase to an ampersand term", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-ampersand-"));
+    try {
+      writeFileSync(
+        join(dir, "terms.md"),
+        "# Glossary\n\n## Bike & Gear\n\n## Shop\nAvoid: Bike Gear\n",
+      );
+      const file = join(dir, "labels.md");
+      writeFileSync(file, "Bike Gear\n");
+      const result = await run(["check", "--fix", "--glossary", "terms.md", "labels.md"], dir);
+      expect(result.code).toBe(1);
+      expect(result.stdout).toContain('[GLOSSLINT_AVOID] "Bike Gear"');
+      expect(result.stdout).toContain('Use "Shop"');
+      expect(readFileSync(file, "utf8")).toBe("Bike Gear\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("takes the check command name, folders and files", async () => {
     const all = await run([]);
     expect(await run(["check"])).toEqual(all);

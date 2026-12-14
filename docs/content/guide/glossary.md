@@ -116,7 +116,7 @@ Casing: label as-written
 ```
 ::
 
-Parentheses only accept comma-separated abbreviations like `(DP, D)`, not notes like `(day ticket)`. Headings with the same letters and digits, such as `Day Pass`, `day-pass`, and `dayPass`, count as the same term.
+Parentheses only accept comma-separated abbreviations like `(DP, D)`, not notes like `(day ticket)`. Headings such as `Day Pass`, `day-pass`, and `dayPass` count as the same term. An internal ampersand distinguishes `Bike & Gear` from `Bike Gear`.
 
 ## Avoid entries
 

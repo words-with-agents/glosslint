@@ -232,7 +232,7 @@ To set a specific style such as `"title"` or `"upper"` per text kind, use `casin
 
 ### GLOSSLINT_C005
 
-`defineCorpus` throws `GLOSSLINT_C005` when two entries in the same corpus's `terms` array share a key, which joins the term's words in lowercase with letters and digits only. Replacing a term from `extends` with the same key is allowed and does not throw this error.
+`defineCorpus` throws `GLOSSLINT_C005` when two entries in the same corpus's `terms` array share a key, which keeps lowercase letters, digits and internal ampersands. Replacing a term from `extends` with the same key is allowed and does not throw this error.
 
 ```ts
 // Triggers GLOSSLINT_C005: "Day Pass" and "day-pass" are the same words, so they are one term.
