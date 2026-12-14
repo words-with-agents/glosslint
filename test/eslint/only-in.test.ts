@@ -60,8 +60,11 @@ describe("only-in", () => {
     expect(lint(`const label = "Low Battery";`, "shared/battery.tsx")).toHaveLength(1);
   });
 
-  it("compares the whole string, ignoring case and outer spaces only", () => {
+  it("compares the whole string, ignoring case, spaces and hyphens but not other punctuation", () => {
     expect(lint(`const label = " low battery ";`, "app/chart.ts")).toHaveLength(1);
+    expect(lint(`const label = "Low-Battery";`, "app/chart.ts")).toHaveLength(1);
+    expect(lint(`const label = "LowBattery";`, "app/chart.ts")).toHaveLength(1);
+    expect(lint(`const label = "Low.Battery";`, "app/chart.ts")).toEqual([]);
     expect(lint(`const text = "3 bikes at Low Battery";`, "app/chart.ts")).toEqual([]);
     expect(lint(`const key = "LOW_BATTERY";`, "app/chart.ts")).toEqual([]);
     expect(lint(`const label = "In Repair";`, "app/chart.ts")).toEqual([]);
@@ -75,6 +78,11 @@ describe("only-in", () => {
       const key = "charged";
     `;
     expect(lint(code, "app/chart.ts")).toEqual([]);
+  });
+
+  it("checks a plain template literal but not a fragment of an interpolated template", () => {
+    expect(lint("const label = `Low Battery`;", "app/chart.ts")).toHaveLength(1);
+    expect(lint("const label = `Low Battery ${unit}`;", "app/chart.ts")).toEqual([]);
   });
 
   it("reports Vue template text and YAML values", () => {

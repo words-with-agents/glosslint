@@ -47,6 +47,8 @@ export function stringAt(node: Node, field: string): string | undefined {
 
 /** A piece of text to check, and how to find its findings in the source. */
 export interface Site {
+  /** Whether this is one text fragment of an interpolated template literal. */
+  fragment?: boolean;
   /** The text as the matcher reads it: the cooked string value. */
   text: string;
   kind: TextKind;
@@ -318,6 +320,7 @@ function esSites(
     const exact = source.slice(base, base + raw.length) === raw;
     sites.push({
       text: cooked,
+      fragment: quasis.length > 1,
       kind,
       guessed,
       base,

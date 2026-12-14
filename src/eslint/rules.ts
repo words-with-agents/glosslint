@@ -5,7 +5,7 @@ import { caseModeOf } from "../kind.ts";
 import { createMatcher } from "../matcher.ts";
 import { isInside, toPosix } from "../posix.ts";
 import type { Corpus, Finding, FindingCode, KindOf, Matcher, Term } from "../types.ts";
-import { splitWords, squash } from "../words.ts";
+import { matchKey, splitWords } from "../words.ts";
 import {
   isNode,
   type Node,
@@ -289,12 +289,12 @@ function identifierRule(bind: Bind): Rule.RuleModule {
 
 const owned = new WeakMap<Corpus, Map<string, Term>>();
 
-/** The terms with `onlyIn`, by their text as `squash` compares it. */
+/** The terms with `onlyIn`, indexed for whole-string comparison. */
 function ownedTerms(corpus: Corpus): Map<string, Term> {
   let terms = owned.get(corpus);
   if (!terms) {
     terms = new Map(
-      corpus.terms.filter((term) => term.onlyIn?.length).map((term) => [squash(term.term), term]),
+      corpus.terms.filter((term) => term.onlyIn?.length).map((term) => [matchKey(term.term), term]),
     );
     owned.set(corpus, terms);
   }
@@ -318,7 +318,8 @@ function onlyInRule(bind: Bind): Rule.RuleModule {
       const { sourceCode, cwd } = context;
       const shown = (path: string) => (isInside(cwd, path) ? toPosix(relative(cwd, path)) : path);
       return stringListener(context, settings.ignoreCallees, settings.kindOf, (site) => {
-        const term = terms.get(squash(site.text));
+        if (site.fragment) return;
+        const term = terms.get(matchKey(site.text));
         const places = term?.onlyIn;
         if (!term || !places || places.some((place) => isInside(place.path, file))) return;
         const range = site.map
