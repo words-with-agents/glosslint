@@ -659,10 +659,13 @@ describe("Only in", () => {
       ]);
   });
 
-  it("reports a mistyped Only in instead of joining it to the field above", () => {
-    expect(problems("What: A bike that needs charging.\nOnly on: shared/battery.ts")).toEqual([
-      'GLOSSLINT_G002 "Only on" is not a field; "Only in" is.',
+  it.each(["Only on", "Onlyin"])("reports and fixes a mistyped %s after a text field", (name) => {
+    const text = `${head}What: A bike that needs charging.\n${name}: shared/battery.ts\n`;
+    const result = readGlossary(text);
+    expect(result.problems.map(({ code, why }) => `${code} ${why}`)).toEqual([
+      `GLOSSLINT_G002 "${name}" is not a field; "Only in" is.`,
     ]);
+    expect(result.fixed).toBe(text.replace(name, "Only in"));
   });
 
   it("puts Only in after Avoid in the canonical form", () => {

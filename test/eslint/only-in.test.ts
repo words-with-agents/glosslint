@@ -33,8 +33,8 @@ const config: Linter.Config[] = [
 ];
 
 /** The `only-in` messages for `code` in `file`, a path under the root. */
-function lint(code: string, file: string): string[] {
-  const linter = new Linter({ configType: "flat", cwd: root });
+function lint(code: string, file: string, cwd = root): string[] {
+  const linter = new Linter({ configType: "flat", cwd });
   return linter.verify(code, config, at(file)).map((message) => {
     expect(message.ruleId).toBe("glosslint/only-in");
     return message.message;
@@ -54,6 +54,12 @@ describe("only-in", () => {
     ]);
   });
 
+  it("shows paths relative to the linter's working directory even for a sibling folder", () => {
+    expect(lint(`const label = "Low Battery";`, "app/chart.ts", at("app"))).toEqual([
+      '"Low Battery" is only written in "../shared/battery.ts". Render `BatteryBadge`.',
+    ]);
+  });
+
   it("passes in a listed file and under a listed folder, but not in a file that shares its prefix", () => {
     expect(lint(`const label = "Low Battery";`, "shared/battery.ts")).toEqual([]);
     expect(lint("status: Charged\n", "i18n/lang/en.yml")).toEqual([]);
@@ -63,6 +69,8 @@ describe("only-in", () => {
   it("compares the whole string, ignoring case, spaces and hyphens but not other punctuation", () => {
     expect(lint(`const label = " low battery ";`, "app/chart.ts")).toHaveLength(1);
     expect(lint(`const label = "Low-Battery";`, "app/chart.ts")).toHaveLength(1);
+    expect(lint(`const label = "low-battery";`, "app/chart.ts")).toHaveLength(1);
+    expect(lint(`const label = "lowBattery";`, "app/chart.ts")).toHaveLength(1);
     expect(lint(`const label = "LowBattery";`, "app/chart.ts")).toHaveLength(1);
     expect(lint(`const label = "Low.Battery";`, "app/chart.ts")).toEqual([]);
     expect(lint(`const text = "3 bikes at Low Battery";`, "app/chart.ts")).toEqual([]);
@@ -73,8 +81,9 @@ describe("only-in", () => {
   it("skips the places term skips: comparisons, keys, translation keys and code-shaped strings", () => {
     const code = `
       if (label === "Low Battery") {}
+      if (label === "low-battery") {}
       t("Low Battery");
-      const map = { Charged: 1 };
+      const map = { Charged: 1, "low-battery": 2 };
       const key = "charged";
     `;
     expect(lint(code, "app/chart.ts")).toEqual([]);
@@ -82,12 +91,27 @@ describe("only-in", () => {
 
   it("checks a plain template literal but not a fragment of an interpolated template", () => {
     expect(lint("const label = `Low Battery`;", "app/chart.ts")).toHaveLength(1);
+    expect(lint("const label = `low-battery`;", "app/chart.ts")).toHaveLength(1);
     expect(lint("const label = `Low Battery ${unit}`;", "app/chart.ts")).toEqual([]);
   });
 
   it("reports Vue template text and YAML values", () => {
     expect(lint("<template><p>Low Battery</p></template>", "app/Card.vue")).toHaveLength(1);
     expect(lint("status: Low Battery\n", "i18n/lang/en.yml")).toHaveLength(1);
+  });
+
+  it("checks lowercase label variants in Vue attributes but skips code attributes", () => {
+    const code = '<template><p title="low-battery" class="low-battery" /></template>';
+    expect(lint(code, "app/Card.vue")).toHaveLength(1);
+  });
+
+  it.each([
+    "Low Battery {{ units }}",
+    "Low Battery <strong>detected</strong>",
+    "{{ units }} Low Battery",
+  ])("skips a Vue text fragment in %s without skipping a standalone sibling label", (text) => {
+    const code = `<template><p>${text}</p>\n<p>Low Battery</p></template>`;
+    expect(lint(code, "app/Card.vue")).toHaveLength(1);
   });
 
   it("covers the string's text", () => {

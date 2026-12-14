@@ -47,7 +47,7 @@ export function stringAt(node: Node, field: string): string | undefined {
 
 /** A piece of text to check, and how to find its findings in the source. */
 export interface Site {
-  /** Whether this is one text fragment of an interpolated template literal. */
+  /** Whether the text is only part of a JS or Vue template label. */
   fragment?: boolean;
   /** The text as the matcher reads it: the cooked string value. */
   text: string;
@@ -276,6 +276,7 @@ function esSites(
   ignoreCallees: readonly string[],
   inTemplate: boolean,
   decide: Decide,
+  skipCodeShape: (text: string) => boolean,
 ): Site[] {
   if (isSkippedString(node, ignoreCallees)) return [];
   if (inTemplate && isSkippedAttribute(attributeNameOf(node))) return [];
@@ -283,7 +284,7 @@ function esSites(
   if (node.type === "Literal") {
     const text = stringAt(node, "value");
     const literal = stringAt(node, "raw");
-    if (text === undefined || literal === undefined || isCodeShape(text)) return [];
+    if (text === undefined || literal === undefined || skipCodeShape(text)) return [];
     const raw = literal.slice(1, -1);
     const quote = literal.charAt(0);
     // A quoted text key is reported, but renaming it would break every reader of that key.
@@ -305,7 +306,8 @@ function esSites(
     return isRecord(value) && typeof value.cooked === "string" ? value.cooked : null;
   };
   // A template is code when its text, read without the expressions, is: `item-${id}`.
-  if (isCodeShape(quasis.map((quasi) => cookedOf(quasi) ?? "").join(""))) return [];
+  const shape = quasis.map((quasi) => cookedOf(quasi) ?? "").join("");
+  if ((quasis.length > 1 ? isCodeShape : skipCodeShape)(shape)) return [];
   // Every part of a template is the same kind of text: the kind of the whole, with each expression as a word.
   const { kind, guessed } = decide({
     name,
@@ -360,8 +362,19 @@ function textSite(node: Node, source: string, decide: Decide): Site | undefined 
   const text = stringAt(node, "value");
   if (text === undefined || text.trim() === "") return undefined;
   const raw = source.slice(node.range[0], node.range[1]);
+  const fragment =
+    node.parent != null &&
+    nodesAt(node.parent, "children").some(
+      (sibling) =>
+        sibling !== node &&
+        (sibling.type === "VElement" ||
+          (sibling.type === "VExpressionContainer" &&
+            nodeAt(sibling, "expression") !== undefined) ||
+          (sibling.type === "VText" && Boolean(stringAt(sibling, "value")?.trim()))),
+    );
   return {
     text,
+    fragment,
     ...decide({ name: elementName(node), text, shown: true }),
     base: node.range[0],
     map: identityMap(raw, text),
@@ -371,12 +384,17 @@ function textSite(node: Node, source: string, decide: Decide): Site | undefined 
 }
 
 /** Builds the site of a static Vue attribute value. */
-function attributeSite(attribute: Node, source: string, decide: Decide): Site | undefined {
+function attributeSite(
+  attribute: Node,
+  source: string,
+  decide: Decide,
+  skipCodeShape: (text: string) => boolean,
+): Site | undefined {
   const value = nodeAt(attribute, "value");
   if (attribute.directive || !value || value.type !== "VLiteral") return undefined;
   const name = attributeName(attribute);
   const text = stringAt(value, "value");
-  if (text === undefined || isSkippedAttribute(name) || text.trim() === "" || isCodeShape(text))
+  if (text === undefined || isSkippedAttribute(name) || text.trim() === "" || skipCodeShape(text))
     return undefined;
   let raw = source.slice(value.range[0], value.range[1]);
   let base = value.range[0];
@@ -503,10 +521,12 @@ export function stringListener(
   ignoreCallees: readonly string[],
   kindOf: KindOf | undefined,
   onSite: (site: Site) => void,
+  allowCodeShape?: (text: string) => boolean,
 ): Rule.RuleListener {
   const source = context.sourceCode.text;
   const file = context.filename;
   const decide: Decide = (site) => classify({ ...site, file }, kindOf);
+  const skipCodeShape = (text: string) => isCodeShape(text) && !allowCodeShape?.(text);
   // Every parser's node passes `isNode`; the check only turns the listener's ESTree type into `Node`.
   const on = (build: (node: Node) => Site | Site[] | undefined) => (node: unknown) => {
     if (isNode(node)) for (const site of [build(node) ?? []].flat()) onSite(site);
@@ -515,7 +535,7 @@ export function stringListener(
     on((node) =>
       node.type === "Literal" && typeof node.value !== "string"
         ? undefined
-        : esSites(node, source, ignoreCallees, inTemplate, decide),
+        : esSites(node, source, ignoreCallees, inTemplate, decide, skipCodeShape),
     );
   const script: Rule.RuleListener = {
     Literal: es(false),
@@ -531,7 +551,7 @@ export function stringListener(
   return services.defineTemplateBodyVisitor(
     {
       VText: on((node) => textSite(node, source, decide)),
-      VAttribute: on((node) => attributeSite(node, source, decide)),
+      VAttribute: on((node) => attributeSite(node, source, decide, skipCodeShape)),
       Literal: es(true),
       TemplateLiteral: es(true),
     },

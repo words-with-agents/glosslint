@@ -92,7 +92,7 @@ describe("oxlint", { timeout: 60_000 }, () => {
     const cwd = setup();
     appendFileSync(join(cwd, ".agents/glossary.md"), "\n## Bike Share\nOnly in: hub.ts\n");
     appendFileSync(join(cwd, "hub.ts"), `export const owner = "Bike Share";\n`);
-    writeFileSync(join(cwd, "copy.ts"), `export const copy = "Bike Share";\n`);
+    writeFileSync(join(cwd, "copy.ts"), `export const copy = "bike-share";\n`);
     const config = {
       jsPlugins: [join(root, "src/oxlint.ts")],
       rules: { "glosslint/only-in": "error" },

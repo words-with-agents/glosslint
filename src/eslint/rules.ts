@@ -316,30 +316,40 @@ function onlyInRule(bind: Bind): Rule.RuleModule {
       // Text from stdin has a name such as `<input>`, which is in no folder.
       if (terms.size === 0 || !isAbsolute(file)) return {};
       const { sourceCode, cwd } = context;
-      const shown = (path: string) => (isInside(cwd, path) ? toPosix(relative(cwd, path)) : path);
-      return stringListener(context, settings.ignoreCallees, settings.kindOf, (site) => {
-        if (site.fragment) return;
-        const term = terms.get(matchKey(site.text));
-        const places = term?.onlyIn;
-        if (!term || !places || places.some((place) => isInside(place.path, file))) return;
-        const range = site.map
-          ? [site.base + site.map[0]!, site.base + site.map[site.text.length]!]
-          : site.within;
-        const reasons = places.flatMap((place) => place.why ?? []);
-        const fix = reasons.length
-          ? reasons.join(" ")
-          : "Read it from there, or add this file to the term's Only in.";
-        context.report({
-          loc: {
-            start: sourceCode.getLocFromIndex(range[0]!),
-            end: sourceCode.getLocFromIndex(range[1]!),
-          },
-          messageId: "GLOSSLINT_ONLY_IN",
-          data: {
-            message: `"${term.term}" is only written in ${quoteList(places.map((place) => shown(place.path)))}. ${oneLine(fix)}`,
-          },
-        });
-      });
+      const shown = (path: string) => toPosix(relative(cwd, path) || ".");
+      return stringListener(
+        context,
+        settings.ignoreCallees,
+        settings.kindOf,
+        (site) => {
+          if (site.fragment) return;
+          const term = terms.get(matchKey(site.text));
+          const places = term?.onlyIn;
+          if (!term || !places || places.some((place) => isInside(place.path, file))) return;
+          const range = site.map
+            ? [site.base + site.map[0]!, site.base + site.map[site.text.length]!]
+            : site.within;
+          const reasons = places.flatMap((place) => place.why ?? []);
+          const fix = reasons.length
+            ? reasons.join(" ")
+            : "Read it from there, or add this file to the term's Only in.";
+          context.report({
+            loc: {
+              start: sourceCode.getLocFromIndex(range[0]!),
+              end: sourceCode.getLocFromIndex(range[1]!),
+            },
+            messageId: "GLOSSLINT_ONLY_IN",
+            data: {
+              message: `"${term.term}" is only written in ${quoteList(places.map((place) => shown(place.path)))}. ${oneLine(fix)}`,
+            },
+          });
+        },
+        (text) => {
+          const key = matchKey(text);
+          const term = terms.get(key);
+          return term !== undefined && term.term.toLowerCase() !== key;
+        },
+      );
     },
   };
 }
