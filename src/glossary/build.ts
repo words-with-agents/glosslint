@@ -2,6 +2,7 @@
 import { defineCorpus, isOneOf } from "../corpus.ts";
 import type {
   Avoid,
+  OnlyIn,
   Casing,
   CasingKind,
   CaseStyle,
@@ -29,6 +30,7 @@ import {
   parseDecision,
   formPattern,
   coveredFolder,
+  listedPath,
   isExactName,
   itemText,
   textOf,
@@ -83,7 +85,11 @@ function renderField(node: FieldNode): string {
   ].join("\n");
 }
 
-export function buildTerm(node: TermNode): Term {
+/**
+ * A term as the corpus holds it. `locate` gives an `Only in` path its absolute path; a glossary read
+ * from text has no folder, so its terms carry no `onlyIn`.
+ */
+export function buildTerm(node: TermNode, locate?: (path: string) => string): Term {
   const term: Term = { term: node.name };
   const field = (name: string) => node.fields.get(name);
   const items = (name: string) => field(name)?.items.map(itemText).filter(Boolean) ?? [];
@@ -100,6 +106,14 @@ export function buildTerm(node: TermNode): Term {
     return parsed.why ? { word: parsed.word, why: parsed.why } : parsed.word;
   });
   if (avoid.length) term.avoid = avoid;
+  if (locate) {
+    const onlyIn: OnlyIn[] = items("Only in").map((raw) => {
+      // An item is `path` or `path: reason`, split as an avoid word is.
+      const { word, why } = parseAvoid(raw);
+      return { path: locate(listedPath(word)!), ...(why ? { why } : {}) };
+    });
+    if (onlyIn.length) term.onlyIn = onlyIn;
+  }
   const good = items("Good");
   const bad = items("Bad");
   if (good.length || bad.length)

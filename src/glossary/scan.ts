@@ -24,6 +24,7 @@ export const TERM_FIELDS: readonly FieldSpec[] = [
   { name: "How", kind: "text" },
   { name: "Why", kind: "text" },
   { name: "Avoid", kind: "list", comma: true },
+  { name: "Only in", kind: "list", comma: true },
   { name: "Good", kind: "list" },
   { name: "Bad", kind: "list" },
   { name: "Links", kind: "list" },
@@ -58,17 +59,22 @@ export const BARE_URL = /^<?(https?:\/\/[^\s<>()]+)>?$/;
 
 /**
  * Whether a line starts a field: a field name of the corpus or a term, in any case, then `:`.
- * A word of `shortest` or more letters one edit from a name, such as `Avod:`, starts one too, so a
- * typo is reported instead of joining the field above it.
+ * A name of at least `shortest` letters one edit away starts one too, if the word count matches
+ * or only a space changed, so typos like `Avod:` and `Onlyin:` don't join the field above.
  */
 export function isFieldLine(line: string, shortest = 4): boolean {
   const name = FIELD.exec(line)?.[1]?.toLowerCase();
   if (name === undefined) return false;
   if (FIELD_NAMES.has(name)) return true;
+  const words = name.split(" ").length;
   return (
     name.length >= shortest &&
-    /^[a-z]+$/.test(name) &&
-    [...FIELD_NAMES].some((field) => distance(name, field) <= 1)
+    [...FIELD_NAMES].some(
+      (field) =>
+        (field.split(" ").length === words ||
+          field.replaceAll(" ", "") === name.replaceAll(" ", "")) &&
+        distance(name, field) <= 1,
+    )
   );
 }
 

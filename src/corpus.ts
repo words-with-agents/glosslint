@@ -10,6 +10,7 @@ const TERM_FIELDS = [
   "why",
   "abbr",
   "avoid",
+  "onlyIn",
   "examples",
   "links",
   "case",
@@ -22,6 +23,9 @@ const TERM_FIELDS = [
   "hints",
 ] as const;
 const AVOID_FIELDS = ["word", "why"] as const;
+const ONLY_IN_FIELDS = ["path", "why"] as const;
+/** A POSIX or Windows absolute path, tested without `node:path` so a browser can load this file. */
+const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/;
 const LINK_FIELDS = ["title", "url"] as const;
 const EXAMPLE_FIELDS = ["good", "bad"] as const;
 const CASE_MODES = ["exact", "spelling", "context"] as const;
@@ -42,6 +46,7 @@ export const CONFIG_ERRORS = {
   noGlossary: "GLOSSLINT_C009",
   badCasing: "GLOSSLINT_C011",
   glossaryAndCorpus: "GLOSSLINT_C012",
+  onlyInMissing: "GLOSSLINT_C013",
 } as const;
 
 type Fail = (code: string, why: string, fix: string) => never;
@@ -246,6 +251,27 @@ function checkTerm(term: Term, index: number): void {
           CONFIG_ERRORS.avoidIsTerm,
           `"${word}" is both the term and one of its avoid words.`,
           `Remove it from "avoid". To require one casing, set case: "exact".`,
+        );
+    }
+  }
+  if (input.onlyIn !== undefined) {
+    const fix = `Write it as [{ path: fileURLToPath(new URL("./labels.ts", import.meta.url)), why: "…" }].`;
+    if (!isList(input.onlyIn)) fail(CONFIG_ERRORS.badType, `"onlyIn" must be a list.`, fix);
+    for (const entry of input.onlyIn) {
+      if (!isRecord(entry))
+        fail(CONFIG_ERRORS.badType, `An "onlyIn" entry of "${name}" is not an object.`, fix);
+      checkFields(entry, ONLY_IN_FIELDS, `an "onlyIn" entry of "${name}"`, fail);
+      if (typeof entry.path !== "string" || !ABSOLUTE.test(entry.path))
+        fail(
+          CONFIG_ERRORS.badType,
+          `An "onlyIn" entry of "${name}" needs an absolute "path".`,
+          fix,
+        );
+      if (entry.why !== undefined && typeof entry.why !== "string")
+        fail(
+          CONFIG_ERRORS.badType,
+          `The "why" of an "onlyIn" entry must be a string.`,
+          `Write the reason in quotes.`,
         );
     }
   }

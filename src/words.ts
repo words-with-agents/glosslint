@@ -30,6 +30,9 @@ export function squash(text: string): string {
   return text.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+/** A match key that ignores case, spaces and hyphens, but keeps other punctuation. */
+export const matchKey = (text: string): string => text.toLowerCase().replace(/[\s\-‐‑]+/g, "");
+
 /** Escapes the characters a regular expression reads as syntax. */
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

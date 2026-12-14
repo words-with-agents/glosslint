@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { TermReport } from "../src/vitehub/operations.ts";
+import type { TermReport } from "../src/vitehub/report.ts";
 import GlossaryViewerEntry from "./GlossaryViewerEntry.vue";
 
 const props = defineProps<{ items: TermReport[]; query: string }>();
@@ -48,13 +48,7 @@ const entries = computed(() =>
 <style scoped src="./entries.css"></style>
 <style scoped>
 .gv {
-  --ui-text-highlighted: light-dark(#18181b, #fafafa);
-  --ui-text-muted: light-dark(#52525b, #a1a1aa);
-  --ui-primary: light-dark(#0e7490, #67e8f9);
-  --ui-error: light-dark(#be123c, #fda4af);
-  --ui-bg-elevated: light-dark(#f4f4f5, #27272a);
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
+  --gv-label-opacity: 1;
 }
 .findings {
   white-space: pre-line;

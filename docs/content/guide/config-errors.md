@@ -1,7 +1,7 @@
 ---
 title: Config and glossary errors
 navigation.title: Config errors
-description: "Reference for glosslint config and glossary errors: the C001 to C012 and G001 to G010 codes, what triggers each, and how to fix it."
+description: "Reference for glosslint config and glossary errors: the C001 to C013 and G001 to G010 codes, what triggers each, and how to fix it."
 navigation.order: 11
 navigation.group: Reference
 icon: i-lucide-shield-alert
@@ -32,7 +32,7 @@ In code, `defineCorpus`, `fromGlossary`, and `glosslint/eslint` throw a `Glossli
 
 The error's `message` is `why`, with ` (term "<term>")` appended when `term` is set.
 
-`CONFIG_ERRORS`, exported from `glosslint`, maps corpus and loader error names to their codes (`GLOSSLINT_C001` through `GLOSSLINT_C009`, `GLOSSLINT_C011`, and `GLOSSLINT_C012`). The CLI also reports `GLOSSLINT_C010` when importing the `--corpus` module throws and `GLOSSLINT_USAGE` when command-line flags or paths are wrong. See [JavaScript API](/guide/api).
+`CONFIG_ERRORS`, exported from `glosslint`, maps corpus and loader error names to their codes (`GLOSSLINT_C001` through `GLOSSLINT_C009` and `GLOSSLINT_C011` through `GLOSSLINT_C013`). The CLI also reports `GLOSSLINT_C010` when importing the `--corpus` module throws and `GLOSSLINT_USAGE` when command-line flags or paths are wrong. See [JavaScript API](/guide/api).
 
 ## All error codes
 
@@ -50,12 +50,13 @@ The error's `message` is `why`, with ` (term "<term>")` appended when `term` is 
 | `GLOSSLINT_C010` | The `--corpus` module threw while loading, such as on a syntax error. |
 | `GLOSSLINT_C011` | `casing` names a kind other than `label`, `header`, or `sentence`, or an unknown style. |
 | `GLOSSLINT_C012` | `glosslint()` in ESLint or x18n received both `glossary` and `corpus`. |
+| `GLOSSLINT_C013` | An `Only in` path of a term names no file or folder. |
 | `GLOSSLINT_G001` | Missing `# Glossary` H1, or an H1 with another title. Fixable with `doctor --fix`. |
 | `GLOSSLINT_G002` | Field name in another case or a close typo. Fixable with `doctor --fix`. |
 | `GLOSSLINT_G003` | Glossary layout problem (bullets, bare URL, field order, blank lines, endings). Fixable with `doctor --fix`. |
 | `GLOSSLINT_G004` | Unknown field, misplaced field, second H1, or disallowed block (stray text, table, fence, H3+). |
 | `GLOSSLINT_G005` | Duplicate term, duplicate field, or a locale listed twice in `Translations` or `Forms`. |
-| `GLOSSLINT_G006` | Invalid or empty field value in the glossary file (`Case`, `Casing`, `Presets`, `Covers`, `Parent`, `Avoid`, `Links`, `Translations`, `Forms`). |
+| `GLOSSLINT_G006` | Invalid or empty field value in the glossary file (`Case`, `Casing`, `Presets`, `Covers`, `Parent`, `Avoid`, `Only in`, `Links`, `Translations`, `Forms`). |
 | `GLOSSLINT_G007` | Term heading has no words, or parentheses hold something other than abbreviations. |
 | `GLOSSLINT_G008` | An avoid word matches the term itself or another term defined in the same glossary file. |
 | `GLOSSLINT_G009` | A `Good` example was reported or a `Bad` example was not reported in `doctor` / `readGlossary`. |
@@ -131,6 +132,7 @@ A field or list item is empty, or holds an invalid value:
 - `Case` is not `exact`, `spelling`, or `context`
 - `Casing` is not a `<kind> <style>` pair (`label`, `header`, `sentence` with `title`, `sentence`, `lower`, `upper`, `as-written`)
 - `Avoid` has an item with no letters or digits
+- `Only in` has a path that is absolute, holds `..`, is the root itself, or is a glob
 - `Links` has an item that is neither `[title](http(s)://...)` nor a bare http/https URL
 - `Translations` or `Forms` has an item with no `locale:` before its value, a locale that is not a BCP 47 tag such as `fr` or `pt-BR`, or no value after the colon
 
@@ -330,4 +332,18 @@ glosslint({ glossary: "docs/glossary.md", corpus });
 
 // Fix: pass one of them, or load the file inside defineCorpus({ extends: [fromGlossary(...)] })
 glosslint({ corpus });
+```
+
+### GLOSSLINT_C013
+
+`fromGlossary`, `fromGlossaries` and every adapter that reads a glossary file throw `GLOSSLINT_C013` when an [`Only in`](/guide/glossary#only-in) path names no file or folder. A wrong path would make `glosslint/only-in` report the term in the file that holds it.
+
+```md
+<!-- Triggers GLOSSLINT_C013: "Low Battery" is only in app/components/BateryBadge.vue, which does not exist. -->
+## Low Battery
+Only in: app/components/BateryBadge.vue
+
+<!-- Fix: write the path of the file, relative to the folder that holds .agents -->
+## Low Battery
+Only in: app/components/BatteryBadge.vue
 ```

@@ -63,6 +63,7 @@ Each `##` heading starts one term. All fields below it are optional, so a bare h
 | `How` | How this term differs from nearby ones, such as a dock versus a station. Appears in ESLint and Oxlint messages and as a fallback reason. |
 | `Why` | Why the project prefers this term. Appears in `glosslint explain` and as the fallback reason for `Avoid` words. |
 | `Avoid` | Words to flag instead of the term, written as a `-` list or comma list. See [Avoid entries](#avoid-entries). |
+| `Only in` | The only files or folders that write the term as a whole string, such as the component that renders its badge. See [Only in](#only-in). |
 | `Good` | `-` list of phrases that must pass with no findings for this term. |
 | `Bad` | `-` list of phrases that must trigger a finding for this term. |
 | `Links` | `-` list of `[title](url)` links using `http://` or `https://`. Findings print the first URL. |
@@ -133,6 +134,24 @@ Avoid: rack, stand, `bay, berth`: Old words.
 ```
 
 A finding prints the avoid entry's own reason first, then falls back to the term's `Why` and `How`. Plurals ending in `s` or `es` match automatically, so `rack` also flags `"racks"` and suggests `"docks"`. An avoid word that ends in `ed` or `ing` where the term ends in the same word without it keeps that ending in its fix: `automatically imported` under `Auto-import` suggests `"auto-imported"`. An avoid word cannot be the term itself or another term in the same file, so use `Case: exact` if you only want to enforce capitalization. An avoid word split by a space or hyphen that spells a form of the term, such as `pre-rendered` under `Prerendering`, is a spelling: glosslint reports it as `GLOSSLINT_TERM` with the entry's reason and leaves `"prerendered"` alone.
+
+## Only in
+
+Some terms are more than a word: a status that always comes with a badge, a color and a tooltip. Write the label in one file and list that file under `Only in`, and [`glosslint/only-in`](/integrations/eslint#glosslintonly-in) reports the label anywhere else, so a second copy cannot drift from the first.
+
+```md
+## Low Battery
+What: A bike with less than 20% charge.
+Only in:
+- app/components/BatteryBadge.vue: Render `BatteryBadge`.
+- i18n/locales
+```
+
+Each item is a file or a folder, then an optional reason that the finding prints, split as an [avoid entry](#avoid-entries) is. Paths are relative to the folder that holds `.agents`, and each one must exist: a missing path fails with [`GLOSSLINT_C013`](/guide/config-errors#glosslint_c013). A path cannot be absolute, hold `..` or be a glob.
+
+Only a string that is the whole term is reported, with case, spaces and hyphens ignored: `"Low Battery"` and `"low battery"` are, while `"3 bikes at Low Battery"` and the key `LOW_BATTERY` are not. Keep the field for terms a reader sees as a label. A word that also appears in other senses, such as `New` or `All`, would be reported wherever it is written.
+
+When a second file has a reason to write the label, such as a table header or an export, add it to the list, or turn the rule off on that line with an `eslint-disable-next-line glosslint/only-in` comment that says why.
 
 ## Translations and forms
 

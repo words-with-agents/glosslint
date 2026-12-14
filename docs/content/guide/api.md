@@ -168,6 +168,7 @@ const CONFIG_ERRORS: {
   readonly noGlossary: "GLOSSLINT_C009";
   readonly badCasing: "GLOSSLINT_C011";
   readonly glossaryAndCorpus: "GLOSSLINT_C012";
+  readonly onlyInMissing: "GLOSSLINT_C013";
 };
 ```
 
@@ -183,7 +184,7 @@ Provides the ESLint flat config factory and its `GlosslintEslintOptions` type. R
 export default function glosslint(options?: GlosslintEslintOptions): Linter.Config[]
 ```
 
-Returns a single-element array containing an ESLint flat config object named `"glosslint"` with `glosslint/term`, `glosslint/avoid`, and `glosslint/comment` set to `"error"` and `glosslint/identifier` set to `"warn"`. Uses `options.corpus` if passed, else loads `options.glossary` or `.agents/glossary.md` from `process.cwd()` once when the config is built. Passing both `glossary` and `corpus` throws `GLOSSLINT_C012`. Pass `options.files` to limit the files the rules run on, and `options.ignores` to skip files, such as translated locales. It sets no parser, so your ESLint config supplies `typescript-eslint`, `vue-eslint-parser`, `yaml-eslint-parser`, or `jsonc-eslint-parser` for the files you lint. The [`glosslint/nuxt`](#glosslintnuxt) module adds the parsers for the source locale's JSON and YAML files.
+Returns a single-element array containing an ESLint flat config object named `"glosslint"` with `glosslint/term`, `glosslint/avoid`, `glosslint/comment`, and `glosslint/only-in` set to `"error"` and `glosslint/identifier` set to `"warn"`. Uses `options.corpus` if passed, else loads `options.glossary` or `.agents/glossary.md` from `process.cwd()` once when the config is built. Passing both `glossary` and `corpus` throws `GLOSSLINT_C012`. Pass `options.files` to limit the files the rules run on, and `options.ignores` to skip files, such as translated locales. It sets no parser, so your ESLint config supplies `typescript-eslint`, `vue-eslint-parser`, `yaml-eslint-parser`, or `jsonc-eslint-parser` for the files you lint. The [`glosslint/nuxt`](#glosslintnuxt) module adds the parsers for the source locale's JSON and YAML files.
 
 ## glosslint/nuxt
 
@@ -205,7 +206,7 @@ declare const plugin: GlosslintOxlintPlugin;
 export default plugin;
 ```
 
-Referenced by module specifier in `.oxlintrc.json` as `"jsPlugins": ["glosslint/oxlint"]`. Exposes `{ meta: { name: "glosslint" }, rules: { term, avoid, comment, identifier } }`. Reads `.agents/glossary.md` (or `settings.glosslint.glossary`) from `context.cwd` on the first file and caches the corpus for the process.
+Referenced by module specifier in `.oxlintrc.json` as `"jsPlugins": ["glosslint/oxlint"]`. Exposes `{ meta: { name: "glosslint" }, rules: { term, avoid, comment, identifier, "only-in" } }`. Reads `.agents/glossary.md` (or `settings.glosslint.glossary`) from `context.cwd` on the first file and caches the corpus for the process.
 
 ## glosslint/x18n
 
@@ -267,7 +268,7 @@ Every type below is exported from `glosslint`, except `GlosslintEslintOptions` (
 - `GlossaryTree`: The glossaries `fromGlossaries` found: `{ files: readonly string[]; chainFor(file: string): readonly string[]; corpusFor(file: string): Corpus }`.
 - `GlossaryProblem`: One problem returned by `readGlossary`: `{ code: string; line: number; why: string; fix: string; fixable: boolean; term?: string }`.
 - `GlosslintEslintOptions`: Options for `glosslint/eslint`: `{ glossary?: string | URL; corpus?: Corpus; files?: string[]; ignores?: string[]; ignoreCallees?: string[]; identifierAvoid?: boolean; kindOf?: KindOf }`.
-- `GlosslintOxlintPlugin`: Oxlint plugin object `{ meta: { name: "glosslint" }; rules: Record<"term" | "avoid" | "comment" | "identifier", OxlintRule> }`.
+- `GlosslintOxlintPlugin`: Oxlint plugin object `{ meta: { name: "glosslint" }; rules: Record<"term" | "avoid" | "comment" | "identifier" | "only-in", OxlintRule> }`.
 - `GlosslintOxlintSettings`: Shape of `settings.glosslint` in `.oxlintrc.json`: `{ glossary?: string; ignoreCallees?: string[]; identifierAvoid?: boolean }`.
 - `GlosslintX18nOptions`: Options for `glosslint/x18n`: `{ glossary?: string | URL; corpus?: Corpus; sourceLocale?: string; kindOf?: KindOf }`, all optional; `glossary` and `corpus` exclude each other.
 - `KindOf`: Custom kind classifier `(site: KindSite) => TextKind | undefined`.
@@ -276,7 +277,8 @@ Every type below is exported from `glosslint`, except `GlosslintEslintOptions` (
 - `Matcher`: Compiled corpus returned by `createMatcher`, exposing readonly `corpus` and `check(text, kind?)`.
 - `MatcherOptions`: Options for `createMatcher`: `{ identifierAvoid?: boolean }`.
 - `ModuleOptions`: Options for `glosslint/nuxt`, under `glosslint` in `nuxt.config`: `{ glossary?: string; corpus?: string; sourceLocale?: string; localeFiles?: string[] | false; eslint?: boolean | { files?: string[]; ignoreCallees?: string[]; identifierAvoid?: boolean } }`, all optional. `glossary` and `corpus` exclude each other.
-- `Term`: Corpus entry with required `term` and optional `description`, `nuance`, `why`, `abbr`, `avoid`, `examples`, `links`, `case`, `casing`, `skip`, `forms`, and `translations`.
+- `OnlyIn`: One entry of a term's `onlyIn`, `{ path: string; why?: string }`, where `path` is the absolute path of a file or folder.
+- `Term`: Corpus entry with required `term` and optional `description`, `nuance`, `why`, `abbr`, `avoid`, `onlyIn`, `examples`, `links`, `case`, `casing`, `skip`, `forms`, and `translations`.
 - `TermSummary`: `Pick<Term, "term" | "description" | "nuance">`, carried on each `CliFinding`.
 - `TextKind`: Context of a checked string: `"label" | "header" | "sentence" | "comment" | "identifier" | "unknown"`.
 - `X18nGlossaryEntry`: Entry produced by `toX18nGlossary` with `term` and optional `translations`, `forms`, `note`, and `doNotTranslate`.

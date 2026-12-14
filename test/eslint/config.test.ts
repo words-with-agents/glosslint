@@ -6,7 +6,7 @@ import glosslint from "../../src/eslint.ts";
 import { corpus } from "./setup.ts";
 
 describe("glosslint()", () => {
-  it("returns one config with the plugin and all four rules on", () => {
+  it("returns one config with the plugin and all five rules on", () => {
     const configs = glosslint({ corpus, files: ["src/**/*.ts"] });
     expect(configs).toHaveLength(1);
     const [config] = configs;
@@ -16,12 +16,14 @@ describe("glosslint()", () => {
       "avoid",
       "comment",
       "identifier",
+      "only-in",
     ]);
     expect(config?.rules).toEqual({
       "glosslint/term": "error",
       "glosslint/avoid": "error",
       "glosslint/comment": "error",
       "glosslint/identifier": "warn",
+      "glosslint/only-in": "error",
     });
     expect(config?.languageOptions).toBeUndefined();
   });

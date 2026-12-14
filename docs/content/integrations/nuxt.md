@@ -37,7 +37,7 @@ export default withNuxt();
 On `nuxt dev`, `nuxt prepare` and `nuxt build`, the module:
 
 1. Checks the glossary. If it has problems, it prints what `glosslint doctor` prints, as one warning. The glossary is still used.
-2. Adds glosslint to the ESLint config `@nuxt/eslint` generates. `eslint .` then runs the four [glosslint rules](/integrations/eslint#rules) on Vue, TypeScript and the source locale files.
+2. Adds glosslint to the ESLint config `@nuxt/eslint` generates. `eslint .` then runs the [glosslint rules](/integrations/eslint#rules) on Vue, TypeScript and the source locale files.
 3. Gives the source locale's JSON and YAML files a parser, so ESLint can read them.
 4. Puts every other locale's files in `ignores`. A translated locale follows the glossary of another language, so glosslint skips it, even when your own config parses every YAML file.
 

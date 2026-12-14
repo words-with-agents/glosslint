@@ -14,7 +14,8 @@ import {
   YAMLSeq,
 } from "yaml";
 import type { Node, YAMLMap } from "yaml";
-import { indexEntries, matchEntries, matchKey, text, X18nMergeError } from "./x18n-merge.ts";
+import { matchKey } from "./words.ts";
+import { indexEntries, matchEntries, text, X18nMergeError } from "./x18n-merge.ts";
 
 /** One entry of a diglot glossary, `GlossaryEntry` in `@diglot/core`. */
 export type DiglotGlossaryEntry = {

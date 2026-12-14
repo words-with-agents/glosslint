@@ -1,4 +1,6 @@
-import { defineCustomElement } from "vue";
+import type { Component } from "vue";
+import type { TermReport } from "../src/vitehub/report.ts";
 import Console from "./Console.vue";
 
-export default defineCustomElement(Console);
+const viewer: Component<{ items: TermReport[]; query: string }> = Console;
+export default viewer;

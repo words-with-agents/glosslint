@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONFIG_ERRORS } from "./corpus.ts";
 import { GlosslintConfigError } from "./errors.ts";
 import { BLOCKING, DEFAULT_GLOSSARY, type GlossaryLayer, parseGlossary } from "./glossary-text.ts";
+import { toPosix } from "./posix.ts";
 import type { Corpus } from "./types.ts";
 
 export { DEFAULT_GLOSSARY, GLOSSARY_PROBLEMS, readGlossary } from "./glossary-text.ts";
@@ -38,11 +39,36 @@ export function noGlossary(file: string): GlosslintConfigError {
   });
 }
 
-/** Reads the glossary at an absolute path as `fromGlossary` does, with the layer a chain of glossaries merges. */
+/** The folder a glossary's `Only in` paths start from: the one holding its `.agents` folder, else its own. */
+function glossaryRoot(file: string): string {
+  const folder = dirname(file);
+  return basename(folder) === ".agents" ? dirname(folder) : folder;
+}
+
+/**
+ * Reads the glossary at an absolute path as `fromGlossary` does, with the layer a chain of glossaries
+ * merges. Throws `GLOSSLINT_C013` for an `Only in` path with no file or folder, since the rule would
+ * then report the term in the file that holds it.
+ */
 export function loadGlossary(file: string): { corpus: Corpus; layer: GlossaryLayer } {
   if (!existsSync(file)) throw noGlossary(file);
-  const { problems, corpus, layer } = parseGlossary(readFileSync(file, "utf8"), false);
-  if (corpus) return { corpus, layer: layer! };
+  const root = glossaryRoot(file);
+  const { problems, corpus, layer } = parseGlossary(readFileSync(file, "utf8"), false, (path) =>
+    resolve(root, path),
+  );
+  if (corpus) {
+    for (const [term, line] of layer!.lines) {
+      const missing = term.onlyIn?.find((entry) => !existsSync(entry.path));
+      if (missing)
+        throw new GlosslintConfigError({
+          code: CONFIG_ERRORS.onlyInMissing,
+          why: `${displayPath(file)}:${line}: "${term.term}" is only in ${toPosix(relative(root, missing.path))}, which does not exist.`,
+          fix: `Write the file or folder that holds the term, relative to ${displayPath(root)}, or remove it from Only in.`,
+          term: term.term,
+        });
+    }
+    return { corpus, layer: layer! };
+  }
   const blocking = problems.filter((problem) => BLOCKING.has(problem.code));
   const [first] = blocking;
   const more =

@@ -64,6 +64,7 @@ export default function glosslint(options: GlosslintEslintOptions = {}): Linter.
         "glosslint/avoid": "error",
         "glosslint/comment": "error",
         "glosslint/identifier": "warn",
+        "glosslint/only-in": "error",
       },
     },
   ];

@@ -60,7 +60,7 @@ ol > li > :deep(.gv-hw) {
 /* Field names stay faint until you point at their entry. Touch screens keep them readable. */
 @media (hover: hover) {
   ol > li :deep(dt) {
-    opacity: 0.4;
+    opacity: var(--gv-label-opacity, 0.4);
     transition: opacity 0.15s ease-out;
   }
   ol > li:is(:hover, :focus-within) :deep(dt) {

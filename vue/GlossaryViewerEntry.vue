@@ -65,7 +65,7 @@ const forms = computed(() => byLocale(props.term.forms));
   <dl>
     <template v-for="field in fields" :key="field.label">
       <dt>{{ field.label }}</dt>
-      <dd><GlossaryText :disable-links="!href" :text="field.text" /></dd>
+      <dd><GlossaryText :text="field.text" /></dd>
     </template>
     <template v-if="avoid.length">
       <dt>Avoid</dt>
@@ -77,8 +77,7 @@ const forms = computed(() => byLocale(props.term.forms));
                 ><mark v-if="part.hit">{{ part.text }}</mark
                 ><template v-else>{{ part.text }}</template></template
               ></span
-            ><template v-if="item.why">
-              <GlossaryText :disable-links="!href" :text="item.why" /></template
+            ><template v-if="item.why"> <GlossaryText :text="item.why" /></template
           ></span>
           <template v-else
             ><span class="gv-avoid"
@@ -95,7 +94,7 @@ const forms = computed(() => byLocale(props.term.forms));
       <dt>Good</dt>
       <dd>
         <span v-for="example in term.examples.good" :key="example" class="gv-line"
-          ><GlossaryText :disable-links="!href" :text="example"
+          ><GlossaryText :text="example"
         /></span>
       </dd>
     </template>
@@ -114,7 +113,13 @@ const forms = computed(() => byLocale(props.term.forms));
       <dt>Links</dt>
       <dd class="gv-links">
         <template v-for="link in term.links" :key="link.url">
-          <a v-if="href" :href="link.url" target="_blank" rel="noreferrer">{{ link.title }}</a>
+          <a
+            v-if="/^https?:\/\//i.test(link.url)"
+            :href="link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ link.title }}</a
+          >
           <span v-else class="gv-line">{{ link.title }} · {{ link.url }}</span>
         </template>
       </dd>

@@ -23,7 +23,7 @@ interface OxlintRule {
 /** An Oxlint JS plugin, typed without Oxlint or ESLint so neither is needed for the types. */
 export interface GlosslintOxlintPlugin {
   meta: { name: "glosslint" };
-  rules: Record<"term" | "avoid" | "comment" | "identifier", OxlintRule>;
+  rules: Record<"term" | "avoid" | "comment" | "identifier" | "only-in", OxlintRule>;
 }
 
 // Read once per path and kept for the process: Oxlint has no hook that runs before the first file.

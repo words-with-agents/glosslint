@@ -31,6 +31,7 @@ import {
   parseDecision,
   formPattern,
   coveredFolder,
+  listedPath,
   isAbbr,
   itemText,
   textOf,
@@ -625,6 +626,12 @@ class Reader {
         );
       else if (name === "Avoid" && termKey(parseAvoid(text).word) === "")
         bad(item.line, `"${text}" has no word to avoid.`, "Write it as `word` or `word: reason`.");
+      else if (name === "Only in" && listedPath(parseAvoid(text).word) === undefined)
+        bad(
+          item.line,
+          `"${parseAvoid(text).word}" in Only in is not a file or folder under the root.`,
+          "Write a path relative to the root, such as `app/utils/labels.ts`, with no `..` and no glob, as `path` or `path: reason`.",
+        );
       else if (name === "Links" && !LINK.test(text)) {
         const url = BARE_URL.exec(text)?.[1];
         if (url) {
@@ -806,10 +813,14 @@ function failingExamples(reader: Reader, doc: Doc, corpus: Corpus, own: Map<Term
   }
 }
 
-/** Reads a glossary's text, and with `examples` runs each term's examples too (`G009`). */
+/**
+ * Reads a glossary's text, and with `examples` runs each term's examples too (`G009`). `locate` turns an
+ * `Only in` path into its absolute path; without it the terms carry no `onlyIn`.
+ */
 export function parseGlossary(
   text: string,
   examples: boolean,
+  locate?: (path: string) => string,
 ): { problems: GlossaryProblem[]; corpus?: Corpus; fixed?: string; layer?: GlossaryLayer } {
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();
@@ -821,7 +832,7 @@ export function parseGlossary(
   let layer: GlossaryLayer | undefined;
   let fixed: string | undefined;
   if (!blocked) {
-    const own = new Map(doc.terms.map((node) => [buildTerm(node), node]));
+    const own = new Map(doc.terms.map((node) => [buildTerm(node, locate), node]));
     ({ corpus, layer } = buildCorpus(doc, own));
     const canonical = serialize(doc);
     if (canonical !== text) {
