@@ -3,6 +3,7 @@
 import { isAlias, isMap, isScalar, isSeq, parseDocument, Scalar, stringify } from "yaml";
 import type { Document, YAMLMap } from "yaml";
 import type { X18nGlossaryEntry } from "./types.ts";
+import { matchKey } from "./words.ts";
 
 /** Options of `mergeX18nGlossary`. */
 export interface X18nMergeOptions {
@@ -74,9 +75,6 @@ function marked(doc: Document, map: YAMLMap): boolean {
   const value = isAlias(node) ? node.resolve(doc) : node;
   return isScalar(value) && value.value === true;
 }
-
-/** A match key: the text in lowercase without hyphens and spaces. Other punctuation stays, so `C#` is not `C++`. */
-export const matchKey = (value: string): string => value.toLowerCase().replace(/[\s\-‐‑]+/g, "");
 
 /** The source-locale forms of an entry, as keys. */
 function formKeys(map: YAMLMap, locale: string): string[] {

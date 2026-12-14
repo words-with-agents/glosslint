@@ -30,6 +30,7 @@ export type {
   KindSite,
   Link,
   Matcher,
+  OnlyIn,
   Term,
   TermSummary,
   TextKind,

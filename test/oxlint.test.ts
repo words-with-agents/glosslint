@@ -1,6 +1,6 @@
 // Runs the real `oxlint` binary with glosslint's source plugin on a copy of test/fixtures/oxlint.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,6 +86,19 @@ describe("oxlint", { timeout: 60_000 }, () => {
     const vue = readFileSync(join(cwd, "Return.vue"), "utf8");
     expect(vue).toContain(`"Return to the Recharge point"`);
     expect(vue).toContain(`<p>Start the check-out at the bay.</p>`);
+  });
+
+  it("reports a term outside its Only in files, from the folder that holds .agents", () => {
+    const cwd = setup();
+    appendFileSync(join(cwd, ".agents/glossary.md"), "\n## Bike Share\nOnly in: hub.ts\n");
+    appendFileSync(join(cwd, "hub.ts"), `export const owner = "Bike Share";\n`);
+    writeFileSync(join(cwd, "copy.ts"), `export const copy = "bike-share";\n`);
+    const config = {
+      jsPlugins: [join(root, "src/oxlint.ts")],
+      rules: { "glosslint/only-in": "error" },
+    };
+    writeFileSync(join(cwd, ".oxlintrc.json"), JSON.stringify(config));
+    expect(lint(cwd).findings).toEqual(["copy.ts:1:22 glosslint(only-in)"]);
   });
 
   it("reads settings.glosslint: glossary, identifierAvoid and ignoreCallees", () => {

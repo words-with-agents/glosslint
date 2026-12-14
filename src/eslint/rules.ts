@@ -1,8 +1,11 @@
+import { isAbsolute, relative } from "node:path";
 import type { Rule } from "eslint";
+import { quoteList } from "../corpus.ts";
 import { caseModeOf } from "../kind.ts";
 import { createMatcher } from "../matcher.ts";
-import type { Corpus, Finding, FindingCode, KindOf, Matcher } from "../types.ts";
-import { splitWords } from "../words.ts";
+import { isInside, toPosix } from "../posix.ts";
+import type { Corpus, Finding, FindingCode, KindOf, Matcher, Term } from "../types.ts";
+import { matchKey, splitWords } from "../words.ts";
 import {
   isNode,
   type Node,
@@ -24,7 +27,7 @@ interface RuleSettings {
   kindOf?: KindOf;
 }
 
-export type RuleName = "term" | "avoid" | "comment" | "identifier";
+export type RuleName = "term" | "avoid" | "comment" | "identifier" | "only-in";
 
 /** The corpus and settings a rule uses on one file. */
 export interface Binding {
@@ -284,7 +287,74 @@ function identifierRule(bind: Bind): Rule.RuleModule {
   };
 }
 
-/** The four rules, with the corpus and settings `bind` gives them on each file. */
+const owned = new WeakMap<Corpus, Map<string, Term>>();
+
+/** The terms with `onlyIn`, indexed for whole-string comparison. */
+function ownedTerms(corpus: Corpus): Map<string, Term> {
+  let terms = owned.get(corpus);
+  if (!terms) {
+    terms = new Map(
+      corpus.terms.filter((term) => term.onlyIn?.length).map((term) => [matchKey(term.term), term]),
+    );
+    owned.set(corpus, terms);
+  }
+  return terms;
+}
+
+function onlyInRule(bind: Bind): Rule.RuleModule {
+  return {
+    meta: {
+      type: "suggestion",
+      docs: docs("Report a term written as a whole string outside the files its `Only in` lists."),
+      schema: [],
+      messages: { GLOSSLINT_ONLY_IN: "{{message}}" },
+    },
+    create(context) {
+      const { corpus, settings } = bind(context);
+      const terms = ownedTerms(corpus);
+      const file = context.physicalFilename;
+      // Text from stdin has a name such as `<input>`, which is in no folder.
+      if (terms.size === 0 || !isAbsolute(file)) return {};
+      const { sourceCode, cwd } = context;
+      const shown = (path: string) => toPosix(relative(cwd, path) || ".");
+      return stringListener(
+        context,
+        settings.ignoreCallees,
+        settings.kindOf,
+        (site) => {
+          if (site.fragment) return;
+          const term = terms.get(matchKey(site.text));
+          const places = term?.onlyIn;
+          if (!term || !places || places.some((place) => isInside(place.path, file))) return;
+          const range = site.map
+            ? [site.base + site.map[0]!, site.base + site.map[site.text.length]!]
+            : site.within;
+          const reasons = places.flatMap((place) => place.why ?? []);
+          const fix = reasons.length
+            ? reasons.join(" ")
+            : "Read it from there, or add this file to the term's Only in.";
+          context.report({
+            loc: {
+              start: sourceCode.getLocFromIndex(range[0]!),
+              end: sourceCode.getLocFromIndex(range[1]!),
+            },
+            messageId: "GLOSSLINT_ONLY_IN",
+            data: {
+              message: `"${term.term}" is only written in ${quoteList(places.map((place) => shown(place.path)))}. ${oneLine(fix)}`,
+            },
+          });
+        },
+        (text) => {
+          const key = matchKey(text);
+          const term = terms.get(key);
+          return term !== undefined && term.term.toLowerCase() !== key;
+        },
+      );
+    },
+  };
+}
+
+/** The five rules, with the corpus and settings `bind` gives them on each file. */
 export function createRules(bind: Bind): Record<RuleName, Rule.RuleModule> {
   return {
     term: stringRule(bind, STRING_CODES, {
@@ -300,5 +370,6 @@ export function createRules(bind: Bind): Record<RuleName, Rule.RuleModule> {
     }),
     comment: commentRule(bind),
     identifier: identifierRule(bind),
+    "only-in": onlyInRule(bind),
   };
 }

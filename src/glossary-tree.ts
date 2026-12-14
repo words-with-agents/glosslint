@@ -1,7 +1,7 @@
 // A glossary per folder: each `.agents/glossary.md` applies to its folder's subtree and the folders its
 // `Covers` names, and a file's corpus merges the glossaries that reach it, from the root to the nearest.
 import { readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { globSync } from "tinyglobby";
 import { defineCorpus } from "./corpus.ts";
 import { glossaryPath, loadGlossary, noGlossary } from "./glossary.ts";
@@ -12,7 +12,7 @@ import {
   type GlossaryProblem,
   parseGlossary,
 } from "./glossary-text.ts";
-import { toPosix } from "./posix.ts";
+import { isInside, toPosix } from "./posix.ts";
 import type { Corpus, Term } from "./types.ts";
 import { termKey } from "./words.ts";
 
@@ -71,11 +71,6 @@ function discover(root: string): string[] {
   })
     .map((file) => resolve(file))
     .sort();
-}
-
-function isInside(folder: string, path: string): boolean {
-  const rest = relative(folder, path);
-  return rest === "" || (rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest));
 }
 
 function nodeOf(root: string, file: string, layer: GlossaryLayer): Node {

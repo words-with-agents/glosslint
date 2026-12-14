@@ -43,6 +43,8 @@ export interface Term {
   abbr?: string[];
   /** Words to avoid in favour of this term, each a word or `{ word, why }`. */
   avoid?: (string | Avoid)[];
+  /** The only files or folders that write the term as a whole string; `glosslint/only-in` reports it anywhere else. */
+  onlyIn?: OnlyIn[];
   /** Strings `glosslint test` expects to pass (`good`) or to be reported (`bad`). */
   examples?: { good?: string[]; bad?: string[] };
   /** Pages that explain the term; the first is printed as the finding's `see`. */
@@ -66,6 +68,14 @@ export interface Term {
   patterns?: Record<string, string[]>;
   /** A note for translators per locale, such as the article to use or the word not to write. */
   hints?: Record<string, string>;
+}
+
+/** A file or folder that may write a term as a whole string. */
+export interface OnlyIn {
+  /** Its absolute path. */
+  path: string;
+  /** What to do anywhere else, such as the component to render. Printed in the finding. */
+  why?: string;
 }
 
 /**

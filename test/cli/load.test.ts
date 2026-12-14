@@ -98,7 +98,7 @@ describe("loading the corpus", () => {
       stdout: "",
       stderr: `[GLOSSLINT_G004] glossaries/broken.md:4: "Parents" is not a field.
 ├▶ term: Dock
-╰▶ fix: Use "What", "How", "Why", "Avoid", "Good", "Bad", "Links", "Case", "Casing", "Translations", "Forms" or "Hints", or reword the line so it does not start with "Parents:". 1 more problem: run \`glosslint doctor --glossary glossaries/broken.md\` to list them.
+╰▶ fix: Use "What", "How", "Why", "Avoid", "Only in", "Good", "Bad", "Links", "Case", "Casing", "Translations", "Forms" or "Hints", or reword the line so it does not start with "Parents:". 1 more problem: run \`glosslint doctor --glossary glossaries/broken.md\` to list them.
 `,
     });
   });

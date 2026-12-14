@@ -1,19 +1,19 @@
 ---
 title: Oxlint integration
 navigation.title: Oxlint
-description: Run glosslint's four rules as an Oxlint JS plugin on JavaScript, TypeScript, and Vue script blocks, using your glossary file.
+description: Run glosslint's rules as an Oxlint JS plugin on JavaScript, TypeScript, and Vue script blocks, using your glossary file.
 navigation.order: 3
 icon: i-simple-icons-oxc
 ---
 
-Use `glosslint/oxlint` to run glosslint's four rules inside [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) on JavaScript, TypeScript, and `<script>` blocks inside Vue files. It reads [`.agents/glossary.md`](/guide/glossary) from Oxlint's working directory on the first file and requires Oxlint 1.94 or later as an optional peer dependency.
+Use `glosslint/oxlint` to run glosslint's rules inside [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) on JavaScript, TypeScript, and `<script>` blocks inside Vue files. It reads [`.agents/glossary.md`](/guide/glossary) from Oxlint's working directory on the first file and requires Oxlint 1.94 or later as an optional peer dependency.
 
 > [!WARNING]
 > JavaScript plugins in Oxlint 1.94 are alpha. The `glosslint/oxlint` entry point or `.oxlintrc.json` shape may change as Oxlint's JS plugin API evolves.
 
 ## Setup
 
-Add `"glosslint/oxlint"` to `jsPlugins` and enable the four rules in `.oxlintrc.json`:
+Add `"glosslint/oxlint"` to `jsPlugins` and enable the rules in `.oxlintrc.json`:
 
 ```json [.oxlintrc.json]
 {
@@ -22,7 +22,8 @@ Add `"glosslint/oxlint"` to `jsPlugins` and enable the four rules in `.oxlintrc.
     "glosslint/term": "error",
     "glosslint/avoid": "error",
     "glosslint/comment": "error",
-    "glosslint/identifier": "warn"
+    "glosslint/identifier": "warn",
+    "glosslint/only-in": "error"
   }
 }
 ```
@@ -67,7 +68,7 @@ Configure the plugin under `settings.glosslint` in `.oxlintrc.json`:
 
 ## Rules and fixes
 
-`glosslint/oxlint` exports the same four rules as [ESLint](/integrations/eslint) and uses the same string, comment, and identifier skipping logic described in [What glosslint skips](/guide/ignored-text):
+`glosslint/oxlint` exports the same rules as [ESLint](/integrations/eslint) and uses the same string, comment, and identifier skipping logic described in [What glosslint skips](/guide/ignored-text):
 
 | Rule | Reports | `oxlint --fix` |
 | --- | --- | --- |
@@ -75,6 +76,7 @@ Configure the plugin under `settings.glosslint` in `.oxlintrc.json`:
 | `glosslint/avoid` | `GLOSSLINT_AVOID` in strings | Never autofixes (suggestions only) |
 | `glosslint/comment` | All three codes in JS/TS line and block comments | Applies spelling and casing autofixes; leaves avoid-word suggestions alone |
 | `glosslint/identifier` | How a declared name splits into words (and avoid words if `identifierAvoid` is `true`) | Never autofixes (the message names the rename) |
+| `glosslint/only-in` | A term written as a whole string outside the files its [`Only in`](/guide/glossary#only-in) lists | Never autofixes (the message names the files) |
 
 ## Limits compared to ESLint
 
