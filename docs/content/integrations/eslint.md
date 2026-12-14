@@ -136,7 +136,7 @@ Reports a string that is the whole term in a file its [`Only in`](/guide/glossar
 "Low Battery" is only written in "app/components/BatteryBadge.vue" or "i18n/locales". Render `BatteryBadge`.
 ```
 
-Paths are printed relative to ESLint's working directory. A file with no path on disk, such as text piped to `eslint --stdin`, is not checked.
+Relative filenames resolve from ESLint's working directory. Symlinks to listed files and folders count. Paths are printed relative to the working directory when possible. A file with no path on disk, such as text piped to `eslint --stdin`, is not checked.
 
 ## Message format
 

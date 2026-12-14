@@ -313,6 +313,71 @@ describe("AVOID", () => {
     expect(hits("rental & start")).toEqual([]);
   });
 
+  it("keeps plain avoid forms separate from an ampersand term and abbreviation", () => {
+    const m = createMatcher(
+      defineCorpus({
+        terms: [
+          { term: "Bike & Gear", case: "exact", abbr: ["B&G"] },
+          { term: "Shop", avoid: ["Bike Gear", "BG"] },
+        ],
+      }),
+      { identifierAvoid: true },
+    );
+    expect(hits("Bike Gear and Bike Gears", "label", m)).toEqual([
+      "AVOID Bike Gear -> Shop",
+      "AVOID Bike Gears -> Shops",
+    ]);
+    expect(hits("bikeGear", "identifier", m)).toEqual(["AVOID bikeGear -> shop"]);
+    expect(hits("Bike & Gear and Bike & Gears", "label", m)).toEqual([]);
+    expect(hits("bike & gears", "label", m)).toEqual(["CASE bike & gears -> Bike & Gears"]);
+    expect(hits("B & G and BG", "label", m)).toEqual(["TERM B & G -> B&G", "AVOID BG -> Shop"]);
+  });
+
+  it("keeps both canonical terms when only one has an ampersand", () => {
+    const m = createMatcher(
+      defineCorpus({
+        terms: [
+          { term: "Bike Parts", case: "exact" },
+          { term: "Bike&Parts", case: "exact" },
+        ],
+      }),
+    );
+    expect(hits("bike parts and bike & parts", "label", m)).toEqual([
+      "CASE bike parts -> Bike Parts",
+      "TERM bike & parts -> Bike&Parts",
+    ]);
+  });
+
+  it("counts every word in a compact avoid phrase", () => {
+    const m = createMatcher(
+      defineCorpus({ terms: [{ term: "Shop", avoid: ["bikes&gear&parts"] }] }),
+    );
+    expect(hits("bikes & gear & parts", undefined, m)).toEqual([
+      "AVOID bikes & gear & parts -> shop",
+    ]);
+  });
+
+  it("ignores spacing around an ampersand in a case-sensitive phrase", () => {
+    const m = createMatcher(defineCorpus({ terms: [{ term: "Shop", avoid: ["BMX & Gear"] }] }));
+    expect(hits("BMX&Gear", undefined, m)).toEqual(["AVOID BMX&Gear -> Shop"]);
+    expect(hits("bmx&Gear", undefined, m)).toEqual([]);
+  });
+
+  it("keeps the ampersand distinct in avoid lookup and identifier checks", () => {
+    const m = createMatcher(
+      defineCorpus({
+        terms: [
+          { term: "Parts", avoid: ["Bike Gear"] },
+          { term: "Shop", avoid: ["Bike & Gear"] },
+        ],
+      }),
+      { identifierAvoid: true },
+    );
+    expect(hits("Bike & Gear", undefined, m)).toEqual(["AVOID Bike & Gear -> Shop"]);
+    expect(hits("Bike Gear", undefined, m)).toEqual(["AVOID Bike Gear -> Parts"]);
+    expect(hits("bikeGear", "identifier", m)).toEqual(["AVOID bikeGear -> parts"]);
+  });
+
   it("matches avoid words with two capitals in a row only as written", () => {
     expect(hits("Ask your SM")).toEqual(["AVOID SM -> Station Manager"]);
     expect(hits("Ask your sm or Sm")).toEqual([]);

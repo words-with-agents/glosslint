@@ -1,19 +1,20 @@
 import { splitByCase } from "scule";
 
-const SEPARATORS = [" ", "\t", "\n", "-", "‐", "‑", "_", "/", "."] as const;
+const SEPARATORS = [" ", "\t", "\n", "-", "‐", "‑", "_", "/", ".", "&"] as const;
 
 /** Splits text or an identifier into words: `dayPass`, `day-pass` and `day pass` all give day, pass. */
 export function splitWords(text: string): string[] {
   return splitByCase(text.trim(), SEPARATORS).filter((word) => word.length > 0);
 }
 
-/** A term's key: its words joined and lowercased, letters and digits only, so `Re-charge point` and `recharge point` share one. */
+/** A term's key keeps internal ampersands; `Re-charge point` and `recharge point` still share a key. */
 export function termKey(text: string): string {
-  return splitWords(text)
-    .join("")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
+  return phraseKey(text).replace(/^&+|&+$/g, "");
 }
+
+/** A phrase key preserves ampersands, including at the edges. */
+export const phraseKey = (text: string): string =>
+  text.toLowerCase().replace(/[^\p{L}\p{N}&]/gu, "");
 
 /** A word of checked text, with its offsets in the original string. */
 export interface Token {

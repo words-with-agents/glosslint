@@ -18,7 +18,7 @@ The main entry point exports glossary file readers, `defineCorpus`, the matcher,
 function fromGlossary(path?: string | URL): Corpus
 ```
 
-Reads a glossary Markdown file synchronously and returns a validated flat `Corpus`. Defaults to `".agents/glossary.md"`; a string resolves from `process.cwd()`, and a `URL` resolves as a file URL. Throws `GlosslintConfigError` with `GLOSSLINT_C009` when the file is missing, or with the first `GLOSSLINT_G004` to `GLOSSLINT_G008` problem when the file cannot be loaded. A file with only fixable problems (`G001` to `G003`) loads as its fixed form would. See [The glossary file](/guide/glossary).
+Reads a glossary Markdown file synchronously and returns a validated flat `Corpus`. Defaults to `".agents/glossary.md"`; a string resolves from `process.cwd()`, and a `URL` resolves as a file URL. Throws `GlosslintConfigError` with `GLOSSLINT_C009` when the file is missing, or with the first `GLOSSLINT_G004` to `GLOSSLINT_G008` problem when the file cannot be loaded. A missing `Only in` path throws `GLOSSLINT_C013`. A file with only fixable problems (`G001` to `G003`) loads as its fixed form would. See [The glossary file](/guide/glossary).
 
 ### fromGlossaries
 
@@ -37,7 +37,7 @@ function doctorGlossaries(options?: { root?: string | URL }): {
 }
 ```
 
-Reads every glossary under `root` as `readGlossary` does. Each report holds a file's problems, `GLOSSLINT_G010` included, and its `fixed` text. `overrides` lists each term that replaces (`term`), drops (`drop`), or lifts an avoid word of (`unavoid`) a term of a glossary earlier in the chain. Filesystem errors, such as a discovered glossary being unreadable, can throw instead of returning reports.
+Reads every glossary under `root` as `readGlossary` does. Each report holds a file's problems, including `GLOSSLINT_G010` and missing `Only in` paths (`GLOSSLINT_C013`), and its `fixed` text. `overrides` lists each term that replaces (`term`), drops (`drop`), or lifts an avoid word of (`unavoid`) a term of a glossary earlier in the chain. Filesystem errors, such as a discovered glossary being unreadable, can throw instead of returning reports.
 
 ### readGlossary
 
@@ -49,7 +49,7 @@ function readGlossary(text: string): {
 }
 ```
 
-Parses glossary Markdown text without touching disk. Returns every `GlossaryProblem` sorted by line number (including `GLOSSLINT_G009` for failing examples). `corpus` is defined when no `G004` to `G008` problem exists; `fixed` holds the canonical Markdown text when the file can be rewritten without dropping text and differs from `text`.
+Parses glossary Markdown text without touching disk. It checks `Only in` syntax and leaves `onlyIn` off the terms because the text has no folder. Returns every `GlossaryProblem` sorted by line number (including `GLOSSLINT_G009` for failing examples). `corpus` is defined when no `G004` to `G008` problem exists; `fixed` holds the canonical Markdown text when the file can be rewritten without dropping text and differs from `text`.
 
 ### defineCorpus
 

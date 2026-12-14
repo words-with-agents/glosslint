@@ -1,20 +1,18 @@
 // A glossary per folder: each `.agents/glossary.md` applies to its folder's subtree and the folders its
 // `Covers` names, and a file's corpus merges the glossaries that reach it, from the root to the nearest.
-import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { globSync } from "tinyglobby";
 import { defineCorpus } from "./corpus.ts";
-import { glossaryPath, loadGlossary, noGlossary } from "./glossary.ts";
+import { glossaryPath, loadGlossary, noGlossary, readGlossaryFile } from "./glossary.ts";
 import {
   DEFAULT_GLOSSARY,
   GLOSSARY_PROBLEMS,
   type GlossaryLayer,
   type GlossaryProblem,
-  parseGlossary,
 } from "./glossary-text.ts";
 import { isInside, toPosix } from "./posix.ts";
 import type { Corpus, Term } from "./types.ts";
-import { termKey } from "./words.ts";
+import { phraseKey, termKey } from "./words.ts";
 
 /** The folders no scan walks into. */
 const IGNORED_FOLDERS = ["**/node_modules/**", "**/.git/**"];
@@ -47,7 +45,7 @@ export interface GlossaryOverride {
   over: { file: string; line: number; term: string };
 }
 
-/** One glossary's problems, as `readGlossary` gives them, plus `G010`. */
+/** One glossary's problems, including missing paths (`C013`) and same-depth conflicts (`G010`). */
 export interface GlossaryReport {
   file: string;
   problems: GlossaryProblem[];
@@ -106,10 +104,12 @@ function reach(nodes: readonly Node[], path: string): { node: Node; depth: numbe
 const avoidWords = (term: Term): string[] =>
   (term.avoid ?? []).map((avoid) => (typeof avoid === "string" ? avoid : avoid.word));
 
-function dropKeys(term: Term, ownKeys: ReadonlySet<string>): string[] {
-  return avoidWords(term)
-    .map(termKey)
-    .filter((key) => !ownKeys.has(key));
+function dropKeys(term: Term, above: ReadonlyMap<string, { term: Term }>): string[] {
+  return avoidWords(term).flatMap((word) => {
+    const key = termKey(word);
+    const other = above.get(key);
+    return other && phraseKey(other.term.term) === phraseKey(word) ? [key] : [];
+  });
 }
 
 /**
@@ -122,12 +122,12 @@ function merge(layers: readonly GlossaryLayer[]): Corpus {
   const loaded = new Set<Corpus>();
   const dropped = new Set<string>();
   for (const layer of layers) {
-    const inherited = new Set(
-      defineCorpus({ extends: parts }).terms.map((term) => termKey(term.term)),
+    const inherited = new Map(
+      defineCorpus({ extends: parts }).terms.map((term) => [termKey(term.term), { term }]),
     );
     const ownKeys = new Set(layer.own.terms.map((term) => termKey(term.term)));
-    for (const key of layer.own.terms.flatMap((term) => dropKeys(term, ownKeys)))
-      if (inherited.has(key)) dropped.add(key);
+    for (const key of layer.own.terms.flatMap((term) => dropKeys(term, inherited)))
+      dropped.add(key);
     for (const key of ownKeys) dropped.delete(key);
     parts.push(...layer.presets.filter((preset) => !loaded.has(preset)));
     for (const preset of layer.presets) loaded.add(preset);
@@ -172,7 +172,8 @@ export function fromGlossaries(options: { root?: string | URL } = {}): GlossaryT
 function inherited(chain: readonly { node: Node }[]): Map<string, { node: Node; term: Term }> {
   const terms = new Map<string, { node: Node; term: Term }>();
   for (const { node } of chain) {
-    for (const word of node.layer.own.terms.flatMap(avoidWords)) terms.delete(termKey(word));
+    for (const term of node.layer.own.terms)
+      for (const key of dropKeys(term, terms)) terms.delete(key);
     for (const term of node.layer.own.terms) terms.set(termKey(term.term), { node, term });
   }
   return terms;
@@ -191,7 +192,7 @@ export function doctorGlossaries(options: { root?: string | URL } = {}): {
   const shown = (file: string) => toPosix(relative(root, file));
   const nodes: Node[] = [];
   const reports = discover(root).map((file) => {
-    const { problems, fixed, layer } = parseGlossary(readFileSync(file, "utf8"), true);
+    const { problems, fixed, layer } = readGlossaryFile(file, true);
     if (layer) nodes.push(nodeOf(root, file, layer));
     return { file, problems, ...(fixed === undefined ? {} : { fixed }) };
   });
@@ -228,16 +229,16 @@ export function doctorGlossaries(options: { root?: string | URL } = {}): {
       for (const term of node.layer.own.terms) {
         const found: [GlossaryOverride["kind"], { node: Node; term: Term } | undefined][] = [
           ["term", terms.get(termKey(term.term))],
-          ...dropKeys(term, ownKeys).map(
-            (key): [GlossaryOverride["kind"], { node: Node; term: Term } | undefined] => [
+          ...dropKeys(term, terms)
+            .filter((key) => !ownKeys.has(key))
+            .map((key): [GlossaryOverride["kind"], { node: Node; term: Term } | undefined] => [
               "drop",
               terms.get(key),
-            ],
-          ),
+            ]),
         ];
         if (!terms.has(termKey(term.term)))
           for (const above of terms.values())
-            if (avoidWords(above.term).some((word) => termKey(word) === termKey(term.term)))
+            if (avoidWords(above.term).some((word) => phraseKey(word) === phraseKey(term.term)))
               found.push(["unavoid", above]);
         for (const [kind, above] of found) {
           if (!above) continue;

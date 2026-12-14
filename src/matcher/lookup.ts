@@ -106,18 +106,17 @@ export function longest<T>(
   find: (key: string) => Found<T> | ReadonlyArray<Found<T> | undefined> | undefined,
   accept: (hit: Hit<T>) => Hit<T> | undefined = (hit) => hit,
 ): Hit<T> | undefined {
-  let count = 1;
-  while (
-    count < max &&
-    index + count < words.length &&
-    gap(text.slice(words[index + count - 1]!.end, words[index + count]!.start))
-  )
-    count++;
-  for (let n = count; n >= 1; n--) {
-    const run = words.slice(index, index + n);
-    const found = find(run.map((word) => word.key).join(""));
-    const start = run[0]!.start;
-    const end = run.at(-1)!.end;
+  const keys = [words[index]!.key];
+  while (keys.length < max && index + keys.length < words.length) {
+    const next = index + keys.length;
+    const between = text.slice(words[next - 1]!.end, words[next]!.start);
+    if (!gap(between)) break;
+    keys.push(keys.at(-1)! + (between.includes("&") ? "&" : "") + words[next]!.key);
+  }
+  const start = words[index]!.start;
+  for (let n = keys.length; n >= 1; n--) {
+    const found = find(keys[n - 1]!);
+    const end = words[index + n - 1]!.end;
     for (const candidate of [found].flat()) {
       if (!candidate) continue;
       const hit = accept({

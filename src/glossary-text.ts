@@ -2,7 +2,7 @@
 import { isOneOf, nearest, quoteList } from "./corpus.ts";
 import { literalTarget, testCorpus } from "./tools.ts";
 import type { Corpus, Term } from "./types.ts";
-import { squash, termKey } from "./words.ts";
+import { phraseKey, squash, termKey } from "./words.ts";
 import {
   type FieldSpec,
   type Item,
@@ -46,9 +46,9 @@ import {
 
 export type { GlossaryLayer } from "./glossary/build.ts";
 
-/** One problem `readGlossary` found in a glossary file. */
+/** One problem in a glossary file. */
 export interface GlossaryProblem {
-  /** A stable code, `GLOSSLINT_G001` to `GLOSSLINT_G010`. */
+  /** A stable code, `GLOSSLINT_G001` to `GLOSSLINT_G010`, or `GLOSSLINT_C013` for a missing path on disk. */
   code: string;
   /** The 1-based line the problem is on. */
   line: number;
@@ -62,7 +62,7 @@ export interface GlossaryProblem {
   term?: string;
 }
 
-/** The codes of `GlossaryProblem`. */
+/** The glossary format and merge problem codes. */
 export const GLOSSARY_PROBLEMS = {
   title: "GLOSSLINT_G001",
   fieldName: "GLOSSLINT_G002",
@@ -763,13 +763,13 @@ function patternError(source: string): string | undefined {
 
 /** Reports every avoid word that is a term of the file. */
 function avoidTerms(reader: Reader, doc: Doc): void {
-  const names = new Map(doc.terms.map((term) => [termKey(term.name), term.name]));
+  const names = new Map(doc.terms.map((term) => [phraseKey(term.name), term.name]));
   for (const term of doc.terms) {
     for (const item of term.fields.get("Avoid")?.items ?? []) {
       const { word } = parseAvoid(itemText(item));
       // An avoid word with the term's own key, such as `check-out` for Checkout, is a spelling to report.
       const own = squash(word) === squash(term.name);
-      const other = own ? term.name : names.get(termKey(word));
+      const other = own ? term.name : names.get(phraseKey(word));
       if (other === undefined || (other === term.name && !own)) continue;
       reader.add(
         P.avoidIsTerm,

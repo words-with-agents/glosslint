@@ -69,7 +69,7 @@ Findings inside an `allow` or `Allow:` phrase are dropped. Use it for second mea
 
 ## Merge order
 
-Terms merge by key: words joined and lowercased, letters and digits only (`"Re-charge point"` and `"recharge point"` share a key).
+Terms merge by key: lowercase letters and digits with any internal ampersands preserved. `"Re-charge point"` and `"recharge point"` share a key, but `"Bike Gear"` and `"Bike & Gear"` do not.
 
 1. `extends` merges left to right; later corpora replace earlier terms with the same key.
 2. Your own `terms` replace matching keys from `extends`. Duplicate keys throw `GLOSSLINT_C005` (`GLOSSLINT_G005` in Markdown).

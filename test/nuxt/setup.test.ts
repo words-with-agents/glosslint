@@ -335,6 +335,13 @@ describe("glosslint/nuxt when something is missing", () => {
     ]);
   });
 
+  it("skips a glossary whose Only in path would break the generated ESLint config", () => {
+    const root = app({ ".agents/glossary.md": "# Glossary\n\n## Dock\nOnly in: missing.ts\n" });
+    const { warnings, hooked } = setup(root);
+    expect(warnings[0]).toContain("GLOSSLINT_C013");
+    expect(hooked).toBe(false);
+  });
+
   it("prints what `glosslint doctor` prints and skips a blocking glossary", () => {
     const broken = readFileSync(new URL("../fixtures/glossary/g004.md", import.meta.url), "utf8");
     const { warnings, hooked } = setup(app({ ".agents/glossary.md": broken }));

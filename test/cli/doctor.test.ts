@@ -61,6 +61,18 @@ describe("glosslint doctor", () => {
 `);
   });
 
+  it("keeps reporting missing Only in paths after fixing field order", async () => {
+    const file = join(dir, ".agents/glossary.md");
+    const text = "# Glossary\n\n## Dock\nOnly in: missing.ts\nWhat: A stand.\n";
+    writeFileSync(file, text);
+    const result = await run(["doctor", "--fix"], dir);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain("[GLOSSLINT_C013] .agents/glossary.md:3");
+    expect(readFileSync(file, "utf8")).toBe(
+      "# Glossary\n\n## Dock\nWhat: A stand.\nOnly in: missing.ts\n",
+    );
+  });
+
   it("exits 0 on a clean file", async () => {
     use(join(glossaryFixtures, "spec.md"));
     expect(await run(["doctor"], dir)).toEqual({
