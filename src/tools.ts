@@ -12,7 +12,15 @@ import type {
   TranslationDecision,
   X18nGlossaryEntry,
 } from "./types.ts";
-import { capitalise, endSentence, escapeRegExp, splitWords, squash, termKey } from "./words.ts";
+import {
+  phraseKey,
+  capitalise,
+  endSentence,
+  escapeRegExp,
+  splitWords,
+  squash,
+  termKey,
+} from "./words.ts";
 
 /** A translation as written, without the backticks around it when one code span is the whole value, as in `` `keep` ``. */
 export function literalTarget(value: string): string {
@@ -56,6 +64,7 @@ function isBare(term: Term): boolean {
     !term.nuance &&
     !term.why &&
     !term.avoid?.length &&
+    !term.onlyIn?.length &&
     !term.examples?.good?.length &&
     !term.examples?.bad?.length &&
     !term.links?.length &&
@@ -96,7 +105,7 @@ function examplesLine(term: Term): string | undefined {
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
 
-/** How the term is written, beyond its spelling: abbreviations and casing. */
+/** How the term is written, including abbreviations, casing and where it belongs. */
 function writingLines(term: Term): string[] {
   const lines: string[] = [];
   if (term.abbr?.length)
@@ -114,6 +123,8 @@ function writingLines(term: Term): string[] {
     );
     lines.push(`Written ${styles.join(", ")}.`);
   } else if (term.case === "context") lines.push("Title Case in labels, lowercase in sentences.");
+  for (const { path, why } of term.onlyIn ?? [])
+    lines.push(`Only in: ${path}${why ? `: ${why}` : ""}`);
   return lines;
 }
 
@@ -178,22 +189,21 @@ function byKey<T>(map: ReadonlyMap<string, T>, key: string): T | undefined {
 
 /** The terms a word or phrase is about: as a term, an abbreviation, a form or an avoid word, else the terms it mentions. */
 export function explainMatches(corpus: Corpus, query: string): ExplainMatch[] {
-  const key = termKey(query);
+  const key = phraseKey(query);
   if (key === "") return [];
   const terms = new Map<string, Term>();
   const abbrs = new Map<string, Term>();
   const forms = new Map<string, Term>();
   const avoids = new Map<string, { term: Term; word: string; why?: string }>();
-  for (const term of corpus.terms) terms.set(termKey(term.term), term);
+  for (const term of corpus.terms) terms.set(phraseKey(term.term), term);
   for (const term of corpus.terms) {
     // Later terms win, as in the matcher: `defineCorpus` lists them from lowest to highest precedence.
-    for (const abbr of term.abbr ?? []) abbrs.set(termKey(abbr), term);
+    for (const abbr of term.abbr ?? []) abbrs.set(phraseKey(abbr), term);
     for (const list of Object.values(term.forms ?? {}))
-      for (const form of list) if (!forms.has(termKey(form))) forms.set(termKey(form), term);
+      for (const form of list) if (!forms.has(phraseKey(form))) forms.set(phraseKey(form), term);
     for (const avoid of term.avoid ?? []) {
       const { word, why } = typeof avoid === "string" ? { word: avoid, why: undefined } : avoid;
-      const avoidKey = termKey(word);
-      avoids.set(avoidKey, { term, word, ...(why ? { why } : {}) });
+      avoids.set(phraseKey(word), { term, word, ...(why ? { why } : {}) });
     }
   }
   const matches: ExplainMatch[] = [];
@@ -204,7 +214,7 @@ export function explainMatches(corpus: Corpus, query: string): ExplainMatch[] {
   const asTerm = byKey(terms, key);
   if (asTerm) {
     // "re-charge point" has the key of "Recharge point" but another spelling; "docks" is only its plural.
-    const respelled = key === termKey(asTerm.term) && squash(query) !== squash(asTerm.term);
+    const respelled = key === phraseKey(asTerm.term) && squash(query) !== squash(asTerm.term);
     add(asTerm, respelled ? `"${query.trim()}" is spelled "${asTerm.term}".` : undefined);
   }
   const asAbbr = byKey(abbrs, key);

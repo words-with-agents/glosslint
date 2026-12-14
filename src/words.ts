@@ -15,6 +15,9 @@ export function termKey(text: string): string {
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
+/** An ampersand distinguishes avoid phrases even when their words are the same. */
+export const phraseKey = (text: string): string => text.split("&").map(termKey).join("&");
+
 /** A word of checked text, with its offsets in the original string. */
 export interface Token {
   /** The word as written, such as `Dock` or `Node.js`. */

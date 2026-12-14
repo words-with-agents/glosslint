@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Linter } from "eslint";
 import tseslint from "typescript-eslint";
@@ -130,6 +132,31 @@ describe("only-in", () => {
     const linter = new Linter({ configType: "flat", cwd: root });
     const [message] = linter.verify(code, config, at("app/chart.ts"));
     expect(code.slice(message!.column - 1, message!.endColumn! - 1)).toBe("Low Battery");
+  });
+
+  it("recognizes a listed folder through a symlink", () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "glosslint-symlink-"));
+    try {
+      const folder = resolve(dir, "labels");
+      mkdirSync(folder);
+      const file = resolve(folder, "labels.js");
+      const code = 'const label = "Low Battery";';
+      writeFileSync(file, code);
+      symlinkSync(folder, resolve(dir, "alias"), "junction");
+      const glossary = resolve(dir, "glossary.md");
+      writeFileSync(glossary, "# Glossary\n\n## Low Battery\nOnly in: alias/labels.js\n");
+      const linter = new Linter({ configType: "flat", cwd: dir });
+      expect(linter.verify(code, glosslint({ glossary }), file)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("checks a filename relative to the linter's working directory", () => {
+    const linter = new Linter({ configType: "flat", cwd: root });
+    expect(linter.verify('const label = "Low Battery";', config, "copy.ts")).toMatchObject([
+      { ruleId: "glosslint/only-in" },
+    ]);
   });
 
   it("skips text with no file, such as stdin", () => {

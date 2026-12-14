@@ -336,7 +336,7 @@ glosslint({ corpus });
 
 ### GLOSSLINT_C013
 
-`fromGlossary`, `fromGlossaries` and every adapter that reads a glossary file throw `GLOSSLINT_C013` when an [`Only in`](/guide/glossary#only-in) path names no file or folder. A wrong path would make `glosslint/only-in` report the term in the file that holds it.
+`fromGlossary` and `fromGlossaries` throw `GLOSSLINT_C013` when an [`Only in`](/guide/glossary#only-in) path names no file or folder. The CLI and `doctorGlossaries` report the missing path. The Nuxt module warns and skips the glossary. A wrong path would make `glosslint/only-in` report the term in the file that holds it.
 
 ```md
 <!-- Triggers GLOSSLINT_C013: "Low Battery" is only in app/components/BateryBadge.vue, which does not exist. -->

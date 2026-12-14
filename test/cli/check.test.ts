@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -39,6 +39,21 @@ describe("glosslint check", () => {
 
 5 findings in 3 of 4 files.
 `);
+  });
+
+  it("never fixes a second path to the glossary", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-alias-"));
+    try {
+      const file = join(dir, "terms.md");
+      const text = "# Glossary\n\n## Checkout\nBad:\n- Check-out\n";
+      writeFileSync(file, text);
+      linkSync(file, join(dir, "alias.md"));
+      const result = await run(["check", "--fix", "--glossary", "terms.md", "alias.md"], dir);
+      expect(readFileSync(file, "utf8")).toBe(text);
+      expect(result.stdout).toBe("No findings in 0 files.\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("takes the check command name, folders and files", async () => {

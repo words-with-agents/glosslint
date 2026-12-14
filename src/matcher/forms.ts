@@ -58,6 +58,7 @@ export function spaced(text: string): string {
   return text
     .replace(/\./g, "")
     .replace(/[\s\-‐‑_]+/g, " ")
+    .replace(/ ?& ?/g, "&")
     .trim();
 }
 

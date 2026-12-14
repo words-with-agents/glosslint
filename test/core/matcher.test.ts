@@ -313,6 +313,36 @@ describe("AVOID", () => {
     expect(hits("rental & start")).toEqual([]);
   });
 
+  it("counts every word in a compact avoid phrase", () => {
+    const m = createMatcher(
+      defineCorpus({ terms: [{ term: "Shop", avoid: ["bikes&gear&parts"] }] }),
+    );
+    expect(hits("bikes & gear & parts", undefined, m)).toEqual([
+      "AVOID bikes & gear & parts -> shop",
+    ]);
+  });
+
+  it("ignores spacing around an ampersand in a case-sensitive phrase", () => {
+    const m = createMatcher(defineCorpus({ terms: [{ term: "Shop", avoid: ["BMX & Gear"] }] }));
+    expect(hits("BMX&Gear", undefined, m)).toEqual(["AVOID BMX&Gear -> Shop"]);
+    expect(hits("bmx&Gear", undefined, m)).toEqual([]);
+  });
+
+  it("keeps the ampersand distinct in avoid lookup and identifier checks", () => {
+    const m = createMatcher(
+      defineCorpus({
+        terms: [
+          { term: "Parts", avoid: ["Bike Gear"] },
+          { term: "Shop", avoid: ["Bike & Gear"] },
+        ],
+      }),
+      { identifierAvoid: true },
+    );
+    expect(hits("Bike & Gear", undefined, m)).toEqual(["AVOID Bike & Gear -> Shop"]);
+    expect(hits("Bike Gear", undefined, m)).toEqual(["AVOID Bike Gear -> Parts"]);
+    expect(hits("bikeGear", "identifier", m)).toEqual(["AVOID bikeGear -> parts"]);
+  });
+
   it("matches avoid words with two capitals in a row only as written", () => {
     expect(hits("Ask your SM")).toEqual(["AVOID SM -> Station Manager"]);
     expect(hits("Ask your sm or Sm")).toEqual([]);

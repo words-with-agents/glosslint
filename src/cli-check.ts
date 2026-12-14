@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  type BigIntStats,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, extname, relative, resolve } from "node:path";
 import { escapePath, glob, isDynamicPattern } from "tinyglobby";
 import { applyBaseline, parseBaseline, stringifyBaseline, toBaseline } from "./baseline.ts";
@@ -28,6 +35,12 @@ export interface CheckOptions extends CommandOptions {
   baseline?: string | boolean;
   /** Write the findings to the baseline file and exit 0. A bare flag writes the default file. */
   updateBaseline?: string | boolean;
+}
+
+/** A symlink or hard link can let a checked file overwrite the glossary or baseline. */
+function sameFile(file: BigIntStats, path: string): boolean {
+  const other = statSync(path, { bigint: true });
+  return file.dev === other.dev && file.ino === other.ino;
 }
 
 /** The files `check` reads: named files as they are, folders by extension, and glob patterns. */
@@ -61,7 +74,10 @@ export async function collectFiles(
     }))
       files.add(resolve(file));
   // The glossary names every avoid word, so checking it would only report the glossary itself.
-  if (loaded.from === "glossary") files.delete(loaded.file);
+  if (loaded.from === "glossary") {
+    const glossary = statSync(loaded.file, { bigint: true });
+    for (const file of files) if (sameFile(glossary, file)) files.delete(file);
+  }
   return [...files].sort((a, b) => displayPath(cwd, a).localeCompare(displayPath(cwd, b)));
 }
 
@@ -86,12 +102,7 @@ function baselineOutput(
 ) {
   const path = resolve(cwd, given);
   const output = statSync(path, { bigint: true, throwIfNoEntry: false });
-  const aliases = (input: string) => {
-    if (path === input) return true;
-    if (!output) return false;
-    const source = statSync(input, { bigint: true });
-    return source.dev === output.dev && source.ino === output.ino;
-  };
+  const aliases = (input: string) => path === input || (output && sameFile(output, input));
   const fix = `Write it to another file, such as ${DEFAULT_BASELINE}.`;
   if (basename(path) === "glossary.md" || aliases(loaded.file))
     throw usage(`The baseline "${given}" would overwrite the glossary or corpus.`, fix);

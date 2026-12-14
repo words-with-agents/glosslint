@@ -86,6 +86,11 @@ describe("readGlossary", () => {
     expect(prose.corpus!.terms[0]?.description).toBe("A stand see below: it charges.");
   });
 
+  it("allows an avoid phrase that differs from a term by an ampersand", () => {
+    const text = "# Glossary\n\n## Bike Gear\n\n## Shop\nAvoid: Bike & Gear\n";
+    expect(readGlossary(text).problems).toEqual([]);
+  });
+
   it("reads comma lists, backticked avoid words and reasons split at the first colon and space", () => {
     const text =
       "# Glossary\n\n## Dock\nAvoid: rack, `bay, berth`: Old words., `pod:x`, slot: Ops: only\n";
@@ -653,7 +658,14 @@ describe("Only in", () => {
   });
 
   it("reports a path that is absolute, climbs out, is the root or is a glob as G006", () => {
-    for (const path of ["/shared/battery.ts", "C:/battery.ts", "../battery.ts", ".", "app/**"])
+    for (const path of [
+      "/shared/battery.ts",
+      "C:/battery.ts",
+      "./C:/battery.ts",
+      "../battery.ts",
+      ".",
+      "app/**",
+    ])
       expect(problems(`Only in: ${path}`), path).toEqual([
         `GLOSSLINT_G006 "${path}" in Only in is not a file or folder under the root.`,
       ]);

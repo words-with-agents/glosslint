@@ -134,6 +134,19 @@ A powered stand where one bike is locked.
 });
 
 describe("explain", () => {
+  it("does not spell an ampersand phrase as a different term", () => {
+    const corpus = defineCorpus({
+      terms: [{ term: "Bike Gear" }, { term: "Shop", avoid: ["Bike & Gear"] }],
+    });
+    expect(explainMatches(corpus, "Bike & Gear").map(({ term }) => term.term)).toEqual(["Shop"]);
+  });
+
+  it("only identifies an ampersand phrase when the query includes it", () => {
+    const corpus = defineCorpus({ terms: [{ term: "Shop", avoid: ["Bike & Gear"] }] });
+    expect(explain(corpus, "Bike Gear")).toBe('No term in the corpus matches "Bike Gear".');
+    expect(explain(corpus, "Bike&Gear")).toContain('"Bike & Gear" is an avoid word for Shop.');
+  });
+
   it("finds a term by its name, a plural or another spelling", () => {
     expect(explainMatches(bike, "dock")).toEqual([{ term: bike.terms[0] }]);
     expect(explainMatches(bike, "Docks").map((match) => match.term.term)).toEqual(["Dock"]);

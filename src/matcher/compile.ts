@@ -2,7 +2,7 @@
 import { caseModeOf } from "../kind.ts";
 import type { MatcherOptions } from "../matcher.ts";
 import type { Corpus } from "../types.ts";
-import { escapeRegExp, splitWords, termKey } from "../words.ts";
+import { phraseKey, escapeRegExp, splitWords, termKey } from "../words.ts";
 import { DOTTED_WORDS, endingOf, symbols } from "./forms.ts";
 import { type AvoidEntry, type Entry, type Found, inflected, lookup } from "./lookup.ts";
 
@@ -82,11 +82,13 @@ function compileAvoids(
   for (const entry of terms.values()) {
     for (const avoid of entry.term.avoid ?? []) {
       const { word, why } = typeof avoid === "string" ? { word: avoid, why: undefined } : avoid;
-      const key = termKey(word);
+      const key = phraseKey(word);
       // An avoid word with a term's key is a spelling of that term, which the TERM pass reports, and
       // so is one split by a space or hyphen with the key of a term's form, such as `pre-rendered`.
       // `canceling`, written as one word, is a form the writer wants avoided.
-      if (terms.has(key) || (/[\s\-‐‑_]/.test(word.trim()) && findForm(key))) continue;
+      const term = terms.get(termKey(word));
+      if (term && phraseKey(term.canonical) === key) continue;
+      if (/[\s\-‐‑_]/.test(word.trim()) && findForm(key)) continue;
       avoids.delete(key);
       avoids.set(key, {
         term: entry.term,
@@ -96,7 +98,7 @@ function compileAvoids(
         caseSensitive: /\p{Lu}{2}/u.test(word),
         ending: endingOf(word, entry.canonical),
       });
-      maxAvoidWords = Math.max(maxAvoidWords, splitWords(word).length);
+      maxAvoidWords = Math.max(maxAvoidWords, splitWords(word.replaceAll("&", " ")).length);
     }
   }
   return { avoids, maxAvoidWords };

@@ -133,6 +133,8 @@ For short lists, put entries on one line separated by commas, wrapping any word 
 Avoid: rack, stand, `bay, berth`: Old words.
 ```
 
+An ampersand in an avoid phrase matters. `Bike & Gear` matches `Bike&Gear` and `Bike & Gear`. List `Bike Gear` separately to report that spelling too.
+
 A finding prints the avoid entry's own reason first, then falls back to the term's `Why` and `How`. Plurals ending in `s` or `es` match automatically, so `rack` also flags `"racks"` and suggests `"docks"`. An avoid word that ends in `ed` or `ing` where the term ends in the same word without it keeps that ending in its fix: `automatically imported` under `Auto-import` suggests `"auto-imported"`. An avoid word cannot be the term itself or another term in the same file, so use `Case: exact` if you only want to enforce capitalization. An avoid word split by a space or hyphen that spells a form of the term, such as `pre-rendered` under `Prerendering`, is a spelling: glosslint reports it as `GLOSSLINT_TERM` with the entry's reason and leaves `"prerendered"` alone.
 
 ## Only in
@@ -147,7 +149,7 @@ Only in:
 - i18n/locales
 ```
 
-Each item is a file or a folder, then an optional reason that the finding prints, split as an [avoid entry](#avoid-entries) is. Paths are relative to the folder that holds `.agents`, and each one must exist: a missing path fails with [`GLOSSLINT_C013`](/guide/config-errors#glosslint_c013). A path cannot be absolute, hold `..` or be a glob.
+Each item is a file or a folder, then an optional reason that the finding prints, split as an [avoid entry](#avoid-entries) is. Paths start in the folder that holds `.agents`, or in the glossary's own folder for a file outside `.agents`. A missing path fails with [`GLOSSLINT_C013`](/guide/config-errors#glosslint_c013). A path cannot name a drive, be absolute, hold `..`, name the root itself or contain `*`, `?` or braces. A route such as `pages/[id].vue` is valid.
 
 Only a string that is the whole term is reported, with case, spaces and hyphens ignored: `"Low Battery"` and `"low battery"` are, while `"3 bikes at Low Battery"` and the key `LOW_BATTERY` are not. Keep the field for terms a reader sees as a label. A word that also appears in other senses, such as `New` or `All`, would be reported wherever it is written.
 
