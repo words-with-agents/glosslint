@@ -56,6 +56,23 @@ describe("fromGlossaries", () => {
     expect(tree.chainFor("packages/queue/README.md")).toEqual(at(root, "", "packages/queue"));
   });
 
+  it("checks Only in paths from each glossary's own folder", () => {
+    const root = project({
+      "": "## Dock\nOnly in: labels.ts\n",
+      app: "## Station\nOnly in: labels.ts\n",
+    });
+    writeFileSync(join(root, "labels.ts"), "");
+    expect(
+      doctorGlossaries({ root }).reports.map((report) => report.problems.map((p) => p.code)),
+    ).toEqual([[], ["GLOSSLINT_C013"]]);
+    writeFileSync(join(root, "app/labels.ts"), "");
+    const terms = fromGlossaries({ root }).corpusFor("app/ui.ts").terms;
+    expect(terms.map((term) => term.onlyIn?.[0]?.path)).toEqual([
+      join(root, "labels.ts"),
+      join(root, "app/labels.ts"),
+    ]);
+  });
+
   it("applies a glossary to the folders it Covers, at the covered folder's depth", () => {
     const root = project({
       "": "## Queue\n",
@@ -119,6 +136,30 @@ describe("fromGlossaries", () => {
     const corpus = fromGlossaries({ root }).corpusFor(join(root, "packages/queue/a.ts"));
     expect(corpus.allow).toEqual(["roof rack", "bike rack"]);
     expect(corpus.casing).toEqual({ label: "title", header: "upper" });
+  });
+
+  it("keeps a term when an avoid phrase differs by an ampersand", () => {
+    const root = project({ "": "## Bike Gear\n", app: "## Shop\nAvoid: Bike & Gear\n" });
+    expect(names(root, "app/a.md")).toEqual(["Bike Gear", "Shop"]);
+    expect(doctorGlossaries({ root }).overrides).toEqual([]);
+    expect(messages(root, "app/a.md", "Bike & Gear")).toEqual([
+      'Use "Shop" instead of "Bike & Gear".',
+    ]);
+  });
+
+  it("lifts an inherited avoid phrase only when the nearer term has the same ampersand", () => {
+    const root = project({
+      "": "## Shop\nAvoid: Bike & Gear\n",
+      plain: "## Bike Gear\n",
+      exact: "## Bike & Gear\n",
+    });
+    expect(messages(root, "exact/a.md", "Bike & Gear")).toEqual([]);
+    expect(messages(root, "plain/a.md", "Bike & Gear")).toEqual([
+      'Use "Shop" instead of "Bike & Gear".',
+    ]);
+    expect(doctorGlossaries({ root }).overrides.map((override) => override.term)).toEqual([
+      "Bike & Gear",
+    ]);
   });
 
   it("lifts an avoid word of the glossary above when a term below has its words", () => {
@@ -311,6 +352,21 @@ describe("doctorGlossaries", () => {
         ],
       ],
     ]);
+  });
+
+  it("reports a same-depth conflict even when an Only in path is missing", () => {
+    const root = project({
+      a: "Covers: b\n\n## Dock\nOnly in: missing.ts\n",
+      b: "## Dock\n",
+    });
+    const { reports } = doctorGlossaries({ root });
+    expect(reports.flatMap(({ problems }) => problems.map(({ code }) => code))).toEqual([
+      "GLOSSLINT_C013",
+      "GLOSSLINT_G010",
+    ]);
+    expect(() => fromGlossaries({ root })).toThrow(
+      expect.objectContaining({ code: "GLOSSLINT_C013" }),
+    );
   });
 
   it("lists a dropped term once, at the glossary that drops it", () => {

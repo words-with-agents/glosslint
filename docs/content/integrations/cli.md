@@ -52,7 +52,7 @@ See [Config and glossary errors](/guide/config-errors) for every error code.
 
 `check` is the default command. It reads files, folders, and glob patterns. With no path, it reads the current folder.
 
-When given a folder, `check` reads `.md`, `.mdx`, and `.txt` files while skipping `node_modules` and `.git`. The glossary file loaded directly (`.agents/glossary.md` or `--glossary <path>`) is always skipped, even if you name it or check its parent folder. Pass `--ext md,mdx` to change which extensions it reads in folders. Pass `--format json` to print machine-readable output; see [Findings](/guide/findings) for the JSON schema.
+When given a folder, `check` reads `.md`, `.mdx`, and `.txt` files while skipping `node_modules` and `.git`. The glossary file loaded directly (`.agents/glossary.md` or `--glossary <path>`) is always skipped, even if you name it, check its parent folder or reach it through a symlink or hard link. Pass `--ext md,mdx` to change which extensions it reads in folders. Pass `--format json` to print machine-readable output; see [Findings](/guide/findings) for the JSON schema.
 
 In Markdown files, `check` skips frontmatter, fenced and inline code, HTML comments and tags, link targets, and reference definitions. In MDX files, it also skips `import` and `export` lines. It reads headings as labels, each table cell on its own with the first row as headers, and paragraphs and list items as sentences. In `.md` and `.markdown` files, it skips Comark (MDC) component markup like `::note` and `#title`, starts a new paragraph on the first line inside a component, and still checks component and slot text plus text props, reading `title` as a label. A `<!-- glosslint-ignore -->` comment skips the next line with text, or its own line when text sits beside it.
 
@@ -124,7 +124,7 @@ Write the baseline to a new file or replace a valid baseline. The destination ca
 
 ## doctor
 
-`doctor` lints `.agents/glossary.md` (or `--glossary <path>`) against the [glossary file format](/guide/glossary) (`GLOSSLINT_G001` to `GLOSSLINT_G008`) and tests every term's `Good` and `Bad` examples against the file's own corpus (`GLOSSLINT_G009`). Pass `--format json` to print `{ problems, summary }`.
+`doctor` lints `.agents/glossary.md` (or `--glossary <path>`) against the [glossary file format](/guide/glossary) (`GLOSSLINT_G001` to `GLOSSLINT_G008`) and tests every term's `Good` and `Bad` examples against the file's own corpus (`GLOSSLINT_G009`). It reports missing `Only in` paths as `GLOSSLINT_C013`, including after `--fix` repairs layout. Pass `--format json` to print `{ problems, summary }`.
 
 On a clean file such as `examples/basic/.agents/glossary.md`, `doctor` exits `0`:
 
@@ -203,6 +203,8 @@ A failing term shows why it failed and what to change:
 ## print
 
 `print` writes the loaded corpus as a Markdown summary (one section per term that says more than its spelling and one "Spelling" line for the rest), or as JSON with `--format json` (`{ terms, allow }`).
+
+`print` and `explain` show each `Only in` path relative to the current folder with its reason. `print --format json` keeps the absolute paths from the corpus.
 
 Projects that keep their terms in `.agents/glossary.md` do not need `print` for coding agents, because agents read `.agents/glossary.md` directly. `print` is useful when you build your corpus in TypeScript and pass it with `--corpus`, or when you want a JSON export.
 

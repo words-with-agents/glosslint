@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { realpathSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { realpathSync, existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -23,11 +23,11 @@ import {
 } from "./cli-corpus.ts";
 import type { CliIo, CommandOptions, ConfigErrorLike } from "./cli-corpus.ts";
 import { formatDoctor } from "./format.ts";
-import { DEFAULT_GLOSSARY, readGlossary } from "./glossary.ts";
+import { DEFAULT_GLOSSARY, readGlossaryFile } from "./glossary.ts";
 import type { GlossaryProblem } from "./glossary.ts";
 import { createStyle } from "./style.ts";
 import { explain, explainMatches, printCorpus, testCorpus } from "./tools.ts";
-import type { CorpusTestFailure, Finding } from "./types.ts";
+import type { Corpus, CorpusTestFailure, Finding } from "./types.ts";
 
 export { checkFileText, maskMarkdown } from "./check-text.ts";
 
@@ -129,13 +129,23 @@ export async function runTest(options: CommandOptions, io: CliIo): Promise<numbe
   return failing > 0 ? 1 : 0;
 }
 
+/** Keep the corpus's absolute paths in JSON and show readers paths from their working directory. */
+function forDisplay(corpus: Corpus, cwd: string): Corpus {
+  const terms = corpus.terms.map((term) => {
+    if (!term.onlyIn) return term;
+    const onlyIn = term.onlyIn.map(({ path, why }) => ({ path: displayPath(cwd, path), why }));
+    return { ...term, onlyIn };
+  });
+  return { ...corpus, terms };
+}
+
 /** `glosslint print`: writes the corpus as a Markdown glossary or as JSON. */
 export async function runPrint(options: PrintOptions, io: CliIo): Promise<number> {
   const format = options.format ?? "md";
   if (format !== "md" && format !== "json")
     throw usage(`--format is "${format}".`, "Use --format md or --format json.");
   const { corpus } = await loadCorpus(io.cwd, options);
-  io.stdout(printCorpus(corpus, format));
+  io.stdout(printCorpus(format === "json" ? corpus : forDisplay(corpus, io.cwd), format));
   return 0;
 }
 
@@ -146,7 +156,7 @@ export async function runExplain(
   io: CliIo,
 ): Promise<number> {
   const { corpus } = await loadCorpus(io.cwd, options);
-  io.stdout(`${explain(corpus, query)}\n`);
+  io.stdout(`${explain(forDisplay(corpus, io.cwd), query)}\n`);
   return explainMatches(corpus, query).length > 0 ? 0 : 1;
 }
 
@@ -161,12 +171,12 @@ export async function runDoctor(options: DoctorOptions, io: CliIo): Promise<numb
   const file = resolve(io.cwd, options.glossary ?? DEFAULT_GLOSSARY);
   if (!existsSync(file)) throw missingGlossary(io.cwd, file, options.glossary !== undefined, false);
   const shown = displayPath(io.cwd, file);
-  let result = readGlossary(readFileSync(file, "utf8"));
+  let result = readGlossaryFile(file, true);
   let fixed = 0;
   if (options.fix && result.fixed !== undefined) {
     fixed = result.problems.filter((problem) => problem.fixable).length;
     writeFileSync(file, result.fixed);
-    result = readGlossary(result.fixed);
+    result = readGlossaryFile(file, true);
   }
   const problems = result.problems.map((problem) => ({ file: shown, ...problem }));
   const fixable = problems.filter((problem) => problem.fixable).length;

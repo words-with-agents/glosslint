@@ -1,4 +1,5 @@
-import { isAbsolute, relative } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import type { Rule } from "eslint";
 import { quoteList } from "../corpus.ts";
 import { caseModeOf } from "../kind.ts";
@@ -312,10 +313,14 @@ function onlyInRule(bind: Bind): Rule.RuleModule {
     create(context) {
       const { corpus, settings } = bind(context);
       const terms = ownedTerms(corpus);
-      const file = context.physicalFilename;
+      const { sourceCode, cwd, physicalFilename } = context;
       // Text from stdin has a name such as `<input>`, which is in no folder.
-      if (terms.size === 0 || !isAbsolute(file)) return {};
-      const { sourceCode, cwd } = context;
+      if (terms.size === 0 || /^<.*>$/.test(physicalFilename)) return {};
+      const file = resolve(cwd, physicalFilename);
+      // Editors can lint a named buffer before the file has been saved.
+      const allowed = (path: string) =>
+        isInside(path, file) ||
+        (existsSync(file) && existsSync(path) && isInside(realpathSync(path), realpathSync(file)));
       const shown = (path: string) => toPosix(relative(cwd, path) || ".");
       return stringListener(
         context,
@@ -325,7 +330,7 @@ function onlyInRule(bind: Bind): Rule.RuleModule {
           if (site.fragment) return;
           const term = terms.get(matchKey(site.text));
           const places = term?.onlyIn;
-          if (!term || !places || places.some((place) => isInside(place.path, file))) return;
+          if (!term || !places || places.some((place) => allowed(place.path))) return;
           const range = site.map
             ? [site.base + site.map[0]!, site.base + site.map[site.text.length]!]
             : site.within;

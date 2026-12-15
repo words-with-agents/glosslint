@@ -94,7 +94,7 @@ function spellingWhy(term: Term, written: string): string | undefined {
  * word, as the tech preset does for "web assembly", reports it again.
  */
 function isPhrase(entry: Entry, written: string): boolean {
-  if (entry.mode !== "exact" || /\s/.test(entry.canonical)) return false;
+  if (entry.mode !== "exact" || /[\s&]/.test(entry.canonical)) return false;
   const words = written.trim().split(/\s+/);
   if (words.length < 2 || words.some((word) => word.replace(/[^\p{L}\p{N}]/gu, "").length < 2))
     return false;
@@ -111,8 +111,9 @@ function againstSlash(text: string, hit: { start: number; end: number }): boolea
   );
 }
 
-const textGap = (between: string): boolean => WORD_GAP.test(between);
-const avoidGap = (between: string): boolean => WORD_GAP.test(between.replace(/^\./, ""));
+const textGap = (between: string): boolean => WORD_GAP.test(between.replace("&", " "));
+// periodsFit checks the original punctuation against the avoid phrase after lookup.
+const avoidGap = (between: string): boolean => textGap(between.replace(/^\./, ""));
 
 /** A form of a term: as written, plural, or with `ed` or `ing`. */
 function findForm(state: MatcherState, key: string): Found<Entry> | undefined {
@@ -290,7 +291,6 @@ function checkText(state: MatcherState, text: string, kind: TextKind): Finding[]
   const acceptAvoid = (hit: Hit<AvoidEntry>) =>
     avoidFinding(state, text, hit, kind) ? hit : undefined;
   for (let index = 0; index < tokens.length;) {
-    // An avoid word may hold a period between words ("Approx. time").
     const hit = longest(text, tokens, index, state.avoidLimit, avoidGap, findAvoid, acceptAvoid);
     const finding = hit && avoidFinding(state, text, hit, kind);
     if (!hit || !finding) {

@@ -1,10 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isCorpus } from "./corpus.ts";
 import { isBareSpecifier, resolveCorpusModule } from "./corpus-module.ts";
-import { DEFAULT_GLOSSARY, GLOSSARY_PROBLEMS, readGlossary } from "./glossary.ts";
-import type { GlossaryProblem } from "./glossary.ts";
+import { DEFAULT_GLOSSARY, readGlossaryFile } from "./glossary.ts";
 import { toPosix } from "./posix.ts";
 import type { Corpus } from "./types.ts";
 
@@ -104,11 +103,6 @@ export async function loadCorpus(
   return loadGlossary(cwd, glossary ?? DEFAULT_GLOSSARY, glossary !== undefined);
 }
 
-/** `G004` to `G008`: the problems only a person can fix, which leave no corpus. */
-function leavesNoCorpus(problem: GlossaryProblem): boolean {
-  return !problem.fixable && problem.code !== GLOSSARY_PROBLEMS.failingExample;
-}
-
 /** `takesCorpus`: whether the command also takes `--corpus`, which `doctor` does not. */
 export function missingGlossary(
   cwd: string,
@@ -131,9 +125,9 @@ export function missingGlossary(
 function loadGlossary(cwd: string, path: string, given: boolean): LoadedCorpus {
   const file = resolve(cwd, path);
   if (!existsSync(file)) throw missingGlossary(cwd, file, given, true);
-  const { problems, corpus } = readGlossary(readFileSync(file, "utf8"));
+  const { problems, corpus } = readGlossaryFile(file, false);
   if (corpus) return { corpus, file, from: "glossary" };
-  const blocking = problems.filter(leavesNoCorpus);
+  const blocking = problems.filter((problem) => !problem.fixable);
   const first = blocking[0]!;
   const doctor = given ? `glosslint doctor --glossary ${path}` : "glosslint doctor";
   const more =

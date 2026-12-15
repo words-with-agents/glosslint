@@ -9,7 +9,7 @@ import { CONFIG_ERRORS } from "../corpus.ts";
 import { resolveCorpusModule } from "../corpus-module.ts";
 import { GlosslintConfigError } from "../errors.ts";
 import { formatDoctor } from "../format.ts";
-import { DEFAULT_GLOSSARY, readGlossary } from "../glossary.ts";
+import { DEFAULT_GLOSSARY, readGlossaryFile } from "../glossary.ts";
 import { type AddonModules, eslintAddon } from "./addon.ts";
 import { defaultLocaleOf, i18nLayers, localeFilesOf, sourceLocaleOf } from "./locales.ts";
 import { inlineOptions, isRecord } from "./module-options.ts";
@@ -82,7 +82,7 @@ function glossaryFile(nuxt: Nuxt, path: string): string | undefined {
 
 /** Prints what `glosslint doctor` prints for the glossary when it has problems. */
 function checkGlossary(file: string, shown: string, given: boolean, logger: Logger): boolean {
-  const result = readGlossary(readFileSync(file, "utf8"));
+  const result = readGlossaryFile(file, true);
   if (result.problems.length === 0) return result.corpus !== undefined;
   const command = `npx glosslint doctor${given ? ` --glossary ${shown}` : ""}`;
   const report = formatDoctor({

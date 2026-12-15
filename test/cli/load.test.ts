@@ -23,6 +23,27 @@ describe("loading the corpus", () => {
     expect(await terms(namedCorpusDir, { corpus: "glosslint.config.mjs" })).toEqual(["Kiosk"]);
   });
 
+  it("keeps Only in paths and reasons in print and explain", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-print-"));
+    try {
+      const file = join(dir, "glossary.md");
+      const args = ["--glossary", "glossary.md"];
+      writeFileSync(file, "# Glossary\n\n## Dock\nOnly in: labels.ts: Use labels.\n");
+      expect((await run(["print", ...args], dir)).stderr).toContain("GLOSSLINT_C013");
+      writeFileSync(join(dir, "labels.ts"), "");
+      const json = await run(["print", "--format", "json", ...args], dir);
+      expect(JSON.parse(json.stdout).terms[0].onlyIn).toEqual([
+        { path: join(dir, "labels.ts"), why: "Use labels." },
+      ]);
+      for (const command of [["print"], ["explain", "Dock"]])
+        expect((await run([...command, ...args], dir)).stdout).toContain(
+          "Only in: labels.ts: Use labels.",
+        );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("resolves a package specifier given to --corpus from the folder's node_modules", async () => {
     const dir = mkdtempSync(join(tmpdir(), "glosslint-specifier-"));
     try {

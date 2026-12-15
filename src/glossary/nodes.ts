@@ -88,9 +88,9 @@ export function formPattern(form: string): string | undefined {
 /** The parts of a path under the root, or `undefined` when it is rooted, names a drive or climbs out with `..`. */
 function partsUnderRoot(text: string): string[] | undefined {
   const path = text.replaceAll("\\", "/");
-  if (path.startsWith("/") || /^[A-Za-z]:/.test(path)) return undefined;
+  if (path.startsWith("/")) return undefined;
   const parts = path.split("/").filter((part) => part !== "" && part !== ".");
-  return parts.includes("..") ? undefined : parts;
+  return parts.includes("..") || /^[A-Za-z]:/.test(parts[0] ?? "") ? undefined : parts;
 }
 
 /**
