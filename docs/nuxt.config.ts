@@ -53,7 +53,7 @@ export default defineNuxtConfig({
   docs: {
     site: {
       name: 'glosslint',
-      url: 'https://glosslint.loadsheet.dev',
+      url: 'https://glosslint.wordswithagents.com',
       description: 'Lint your product vocabulary in code, source messages and docs from one glossary.',
       // The tile with its colors, as the README and the favicon show it.
       logo: { light: '/logo.svg' },
@@ -110,9 +110,9 @@ export default defineNuxtConfig({
   nitro: {
     cloudflare: {
       wrangler: {
-        // Custom domains of the Worker; both zones are on the same Cloudflare account. glosslint.onmax.me, the old domain,
-        // stays attached so its proxied record carries the onmax.me zone's 301 to glosslint.loadsheet.dev.
+        // Both old hosts need proxied DNS records for their redirects.
         routes: [
+          { pattern: 'glosslint.wordswithagents.com', custom_domain: true },
           { pattern: 'glosslint.loadsheet.dev', custom_domain: true },
           { pattern: 'glosslint.onmax.me', custom_domain: true },
         ],

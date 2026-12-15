@@ -13,7 +13,7 @@ To read a glossary with your team, paste its GitHub link into the [glossary view
 ```md [.agents/glossary.md]
 # Glossary
 
-<!-- Format and checks: https://glosslint.loadsheet.dev/guide/glossary -->
+<!-- Format and checks: https://glosslint.wordswithagents.com/guide/glossary -->
 
 The words the rider app and the help center use.
 
@@ -254,7 +254,7 @@ Import `fromGlossary` or `readGlossary` from `glosslint` to parse a glossary in 
 ```md [.agents/glossary.md]
 # Glossary
 
-<!-- Format and checks: https://glosslint.loadsheet.dev/guide/glossary -->
+<!-- Format and checks: https://glosslint.wordswithagents.com/guide/glossary -->
 
 The words the rider app and the help center use.
 

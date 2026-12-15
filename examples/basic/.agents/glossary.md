@@ -1,6 +1,6 @@
 # Glossary
 
-<!-- Format and checks: https://glosslint.loadsheet.dev/guide/glossary -->
+<!-- Format and checks: https://glosslint.wordswithagents.com/guide/glossary -->
 
 The words the rider app and the help center use.
 
