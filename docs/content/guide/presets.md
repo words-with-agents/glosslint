@@ -5,14 +5,14 @@ navigation.order: 4
 icon: i-lucide-layers
 ---
 
-A preset is a built-in corpus you can extend from your glossary or code. glosslint ships two optional presets with non-overlapping keys, so you can enable both at once.
+A preset is a built-in [corpus](/guide/corpus) of ready-made terms you can extend from your glossary or code. glosslint ships two optional presets with non-overlapping keys, off by default, so you can enable either or both.
 
 - `tech` (`glosslint/presets/tech`): 477 product and technology names built from [case-police](https://github.com/antfu/case-police), such as `GitHub` and `Apple Pay`, plus 7 allowed joined spellings. Every term uses `exact` casing with `skip: ["lower", "upper"]`, so `github` and `GITHUB` pass while `Github` fails.
 - `inclusive` (`glosslint/presets/inclusive`): 37 terms with avoid reasons, examples and an empty `allow` list. It suggests `allowlist` for `"whitelist"` and `placeholder` for `"dummy data"`. It flags phrases like `"master server"` while leaving uses like a git `master` branch alone.
 
 ## Load presets
 
-List presets under `Presets:` in `.agents/glossary.md`, then check `docs/guide.md`:
+With [glosslint installed](/guide/installation), use only the two files below in a fresh project. List presets under `Presets:` in `.agents/glossary.md` and check `docs`:
 
 ```md [.agents/glossary.md]
 # Glossary
@@ -59,7 +59,7 @@ export default defineCorpus({
 
 ## Override a term
 
-Defining a term replaces the preset entry whole. Adding `## GitHub` drops `tech`'s `skip` list and flags `github` and `GITHUB` on the same `docs/guide.md`:
+Defining a term replaces the preset entry whole. Adding `## GitHub` drops `tech`'s `lower` and `upper` skips. In `docs/guide.md`, `github` now fails, and `GITHUB` would too:
 
 ```md [.agents/glossary.md]
 # Glossary

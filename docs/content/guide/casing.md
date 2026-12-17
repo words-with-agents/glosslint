@@ -47,7 +47,7 @@ node example.mjs
 | `exact` | One form everywhere. | `"E-bike"`, `"Ebike"` → `"eBike"` |
 | `context` | Capitals follow the text kind. | `"Buy a day pass"` → `"Buy a Day Pass"` on a button, lowercase in a sentence |
 
-Omit `Case:` for `spelling`. Names with a capital after the first letter (`eBike`, `SOS`) infer `exact`. Setting `Casing:` without `Case:` in `.agents/glossary.md`, or `casing` without `case` in `defineCorpus`, implies `context`.
+In `.agents/glossary.md`, a name with a capital right after a letter (`eBike`, `SOS`) infers `exact` when it has no term-level `Case:` or `Casing:`. Other names default to `spelling`. Term-level `Casing:` without `Case:`, or `casing` without `case` on a term in `defineCorpus`, implies `context`.
 
 Every term matches `s` or `es` plurals. Outside `exact`, terms match `ed` and `ing` forms, and an `ing` term matches its stem (`Prerendering` fixes `"pre-rendered"` to `"prerendered"` and `"pre-renders"` to `"prerenders"`). Only spelling is checked on `ed` and `ing` forms, never casing, so `"Another Day Passed"` in a label passes. Doubled consonants like `"shipped"` are not read.
 
@@ -61,15 +61,17 @@ A text kind classifies where a string sits so `context` terms apply the right ca
 
 | Text kind | Placement rules |
 | --- | --- |
-| `header` | Column or section header. Key holds `header`, `column`, `col` or `th` (`headerName`), max 7 words, no closing `.`, `!` or `?`. Also Vue `<template #header>` and Markdown table rows above the delimiter (each `\|` cell checked separately). |
-| `label` | Short UI name. Key holds `label`, `title`, `button`, `tab` or `heading`, or ends in `name`, max 7 words, no closing stop. Also Vue `<h2>` and Markdown headings. |
-| `sentence` | Body prose. Key holds `description`, `tooltip`, `text`, `message`, `hint` or `help`, or string ends in `.`, `!` or `?`. Trailing sentence words win (`headerTooltip` is a sentence). Also Markdown paragraphs and list items. |
+| `header` | Column or section header. Whole key words include `header`, `column`, `col` or `th` (`headerName`), max 7 words, no closing `.`, `!` or `?`. Also Vue `<template #header>`. Markdown rows starting with `\|` after indentation split into cells, and the row directly above the delimiter is a `header`. |
+| `label` | Short UI name. Whole key words include `label`, `title`, `subtitle`, `button`, `tab`, `heading`, `subheading` or `h1`–`h6`, or the last word is `name`, max 7 words, no closing stop. Also Vue `<h2>` and Markdown headings. |
+| `sentence` | Body prose. Whole key words include `description`, `tooltip`, `text`, `message`, `intro`, `outro`, `hint`, `explanation`, `body` or `help`, or string ends in `.`, `!` or `?`. A trailing sentence word takes priority over header and label keys (`headerTooltip` is a sentence). Also Markdown paragraphs and list items. |
 
-In `.md` and `.markdown`, body text starts a new paragraph after Comark markup. A Comark `title` prop ending in `.`, `!` or `?` is a sentence. A `title` over 7 words falls back to shape.
+In `.md` and `.markdown`, body text starts a new paragraph after Comark markup. A Comark `title` prop ending in `.`, `!` or `?` is a sentence. Longer titles without a closing stop fall back to shape.
 
-A guessed kind comes from text shape when shown text (template text, YAML values or long props) has no decisive name. Four or fewer words without a closing stop count as a label unless opening like a sentence (`"There is"`, `"This"`, `"Are you"`). Longer text counts as a label only if already in Title Case. Comments and unplaced strings skip `context` checks.
+A guessed kind comes from text shape when shown text (template text, YAML values or long props) has no decisive name. Without a closing stop, shown text is a label when in Title Case or up to four words without a sentence opener (`"There is"`, `"This"`, `"Are you"`). Otherwise it is a sentence. Comments and unplaced strings skip `context` checks.
 
-A `context` fix on a guessed kind is never applied automatically. ESLint and Oxlint offer a suggestion, x18n drops `safe`, and `glosslint check --fix` skips it. In JSON, `fix.kind` still reads `"autofix"`.
+For a `context` term's autofix on a guessed text kind, ESLint and Oxlint offer a suggestion, x18n drops `safe`, and CLI `--fix` skips it. In JSON, `fix.kind` still reads `"autofix"`. CLI `--fix` also requires a differing literal match ([Command line](/integrations/cli#fixing-findings)).
+
+Run this `--fix` example in a fresh project with only these two files:
 
 ```md [.agents/glossary.md]
 # Glossary
@@ -140,7 +142,7 @@ npx glosslint check docs --fix --format json
 
 ### Overriding with `kindOf`
 
-[ESLint](/integrations/eslint) and [x18n](/integrations/x18n) accept `kindOf`, while [Oxlint](/integrations/oxlint) does not. It runs first with `{ text, name, file, shown }` and returns `"label"`, `"header"`, `"sentence"` or `undefined`. Its fixes apply as autofixes.
+In [ESLint](/integrations/eslint) and [x18n](/integrations/x18n), `kindOf({ text, name, file, shown })` runs first. Return any [`TextKind`](/guide/api#exported-types) (such as `"label"`, `"header"`, `"sentence"` or `"unknown"`) to bypass guessing, or `undefined` to defer. Because the kind is not guessed, `context`-term autofixes stay automatic on fixable sites while suggestions stay manual. [Oxlint](/integrations/oxlint) lacks this option.
 
 ```ts
 kindOf: ({ name, file }) => (file?.includes("/charts/") && name === "text" ? "label" : undefined),
@@ -158,7 +160,7 @@ A style defines how a `context` term is capitalized in one text kind.
 | `upper` | `DAY PASS` |
 | `as-written` | As written in the corpus |
 
-Headers inherit the label style unless set. Words with an inner capital like `eBike` keep it except in `upper`. In `upper` headers, all-caps forms pass for `exact` terms and abbreviations (`EBIKE`, `DP`). Per-term `Casing:` takes `<kind> <style>` pairs and overrides the glossary. Under glossary `Casing: header upper`, `## Ride history` with `Casing: label as-written` stays as written in labels, lowercase in sentences and `"RIDE HISTORY"` in headers.
+Headers inherit the label style unless set. Words with an inner capital like `eBike` keep it except in `upper`. In any kind styled `upper`, all-caps forms pass for `exact` terms and abbreviations (`EBIKE`, `DP`). Per-term `Casing:` takes `<kind> <style>` pairs and overrides the glossary. Under glossary `Casing: header upper`, `## Ride history` with `Casing: label as-written` stays as written in labels, lowercase in sentences and `"RIDE HISTORY"` in headers.
 
 By default, only the term is checked (`"Day pass price"` → `"Day Pass price"`). Setting `wholeLabel: true` in [`defineCorpus`](/guide/corpus) (no glossary field) checks every word of a `title` or `upper` label or header holding a `context` term in one fix (`"Day Pass Price"`). In `title` style, small words (`"a"`, `"of"`) stay lowercase unless first or after a dash or colon. Text in parentheses keeps its case.
 

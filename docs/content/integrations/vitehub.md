@@ -19,7 +19,7 @@ pnpm add -D glosslint @vite-hub/runtime valibot
 
 ## Register the plugin
 
-Add the default export `glosslintConsole` from `glosslint/vitehub` next to `vitehub(...)` in `vite.config.ts`, keeping your Console authorization policy.
+In a Vite or Nuxt app using ViteHub Console with `.agents/glossary.md` and `docs/`, add `glosslintConsole` from `glosslint/vitehub` next to `vitehub(...)`. Keep your authorization callback (substitute your path for `./server/console-authorize.ts`).
 
 ```ts [vite.config.ts]
 import glosslintConsole from 'glosslint/vitehub'
@@ -51,7 +51,7 @@ Grant `glosslint:read` in your [Console authorization callback](https://vitehub.
 
 ## Verify the report
 
-Inspect the `Dock` entry in [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic).
+For a local check, copy `.agents/glossary.md` and `docs/` from [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic) next to `example.mjs` in your installed project and run it there. This writes the snapshot and reads `Dock` directly without testing Console authorization.
 
 ```js [example.mjs]
 import glosslintConsole from "glosslint/vitehub";
@@ -121,7 +121,7 @@ node example.mjs
 
 ViteHub bundles `glosslint/console` at startup or build time and supplies Vue and its theme for any framework. Console lists only terms with findings, sorted alphabetically. Under **Findings**, each item lists any suggested replacement, its fix or review label, and its file, line and column.
 
-An embedded Console on the same origin opens the [viewer](/viewer) automatically. On a shared Console, **Enable viewers** grants viewer permission, letting current and future project viewers run JavaScript in your signed-in Console. Check the project address and trust its deployers first. This applies to your account and project in the current browser. Without viewers, Console shows columns for term, description and findings, and **Disable viewers** restores that layout.
+An embedded Console on the same origin opens the [web viewer](/viewer) layout automatically. On a shared Console, **Enable viewers** grants viewer permission, letting current and future project viewers run JavaScript in your signed-in Console. Check the project address and trust its deployers first. This applies to your account and project in the current browser. Without viewers, Console shows columns for term, description and findings, and **Disable viewers** restores that layout.
 
 The viewer displays examples, translations and avoid words when available, opening HTTP and HTTPS links in a new tab. Search matches term names, descriptions, abbreviations, avoid words, translations and findings, including file paths.
 

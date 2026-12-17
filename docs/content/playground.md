@@ -25,6 +25,6 @@ This bike-share Vue app runs glosslint's own code in your browser. Its glossary 
 - **Lint** checks `docs/` with `glosslint check`, `src/` with ESLint and `locales/en.json` with x18n.
 - **Doctor** checks the glossary file.
 - Hover or tap a finding to read it and apply an available quick fix.
-- **Fix all** runs glossary, ESLint and x18n fixes, then applies Markdown `autofix` edits in one pass. Unlike the CLI, it skips repeated passes and guessed-`context` filtering.
+- **Fix all** runs glossary, ESLint and x18n fixes, then applies `docs/` `autofix` edits in one pass. Unlike the CLI, it skips repeated passes, guessed-`context` filtering and literal-match checks.
 
 Edit any file to rerun the last command and update output.

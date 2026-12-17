@@ -7,14 +7,16 @@ navigation.group: Reference
 icon: i-lucide-scale
 ---
 
-Both `glosslint/eslint` and `glosslint/oxlint` export the same plugin object (`{ meta: { name: "glosslint" }, rules: { term, avoid, comment, identifier, "only-in" } }`) and skip the same strings, comments and identifiers ([Ignored text](/guide/ignored-text)). Autofixes apply through `eslint --fix` or `oxlint --fix`.
+`glosslint/eslint` default-exports a flat config factory that registers the five rules. `glosslint/oxlint` default-exports the plugin object directly (`{ meta: { name: "glosslint" }, rules: { term, avoid, comment, identifier, "only-in" } }`). Both run the same rules and skip the same strings, comments and identifiers ([Ignored text](/guide/ignored-text)). Autofixes apply through `eslint --fix` or `oxlint --fix`.
 
 Each diagnostic is one line joining the headline, the avoid or term reason, `Term: description`, the nuance and `See <url>` for the fields that exist.
+
+Autofixes and suggestions require a safely editable source range. For example, Vue text containing HTML entities can produce a finding without a fix.
 
 | Rule | ESLint default | Sites and codes | `--fix` in ESLint and Oxlint |
 | --- | --- | --- | --- |
 | `glosslint/term` | `error` | `GLOSSLINT_TERM` and `GLOSSLINT_CASE` in JS/TS string and template literals, plus (in ESLint) Vue template text, static attributes and YAML or JSON string values. | Autofixes spelling and casing. Offers an editor suggestion instead (left alone by `--fix`) when a `context` term's kind was guessed from text shape. |
-| `glosslint/avoid` | `error` | `GLOSSLINT_AVOID` in the same string positions as `glosslint/term`. | Never autofixes. Always offers an editor suggestion. |
+| `glosslint/avoid` | `error` | `GLOSSLINT_AVOID` in the same string positions as `glosslint/term`. | Never autofixes. Offers an editor suggestion when the source range is editable. |
 | `glosslint/comment` | `error` | All three codes in JS/TS line and block comments plus (in ESLint) Vue HTML comments. Checks spellings, avoid words and `exact` or abbreviation casing while ignoring `context` casing. | Autofixes spelling and casing. Offers suggestions for avoid words (left alone by `--fix`). |
 | `glosslint/identifier` | `warn` | Checks how declared variable, function, parameter, class and property names split multi-word non-`exact` terms, preserving camel, snake, kebab or `SCREAMING_SNAKE` style. Checks avoid words only when `identifierAvoid` is `true`. | Never autofixes. The message names the rename. |
 | `glosslint/only-in` | `error` | `GLOSSLINT_ONLY_IN` for a term's whole string outside files its [`Only in`](/guide/glossary#only-in) lists. | Never autofixes. The message names the allowed files. |

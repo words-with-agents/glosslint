@@ -68,8 +68,8 @@ Every `Term` requires `term` and accepts 16 optional fields, including `skip`, `
 | `skip` | `("lower" \| "upper")[]` | TypeScript-only whole-word casings that always pass (`tech` sets both). |
 | `translations` | `Record<string, string>` | Locale-to-translation string map passed to x18n. |
 | `decisions` | `Record<string, TranslationDecision>` | Locale map of `{ decision: "keep" }`, `{ decision: "keep-gloss", gloss }` (non-blank `gloss`) or `{ decision: "translate", target? }`, permitting only its own keys. |
-| `forms` | `Record<string, string[]>` | Locale map of non-empty form lists for x18n and `explain`. |
-| `patterns` | `Record<string, string[]>` | Locale map of non-empty regex sources for diglot matching and accepted translations. |
+| `forms` | `Record<string, string[]>` | Locale map of lists of nonblank forms for x18n and `explain`. |
+| `patterns` | `Record<string, string[]>` | Locale map of lists of nonblank regex sources for diglot matching and accepted translations. |
 | `hints` | `Record<string, string>` | Locale map of translator note strings. |
 
 ```js [example.mjs]

@@ -12,7 +12,7 @@ glosslint checks your product vocabulary from one Markdown file, `.agents/glossa
 pnpm add -D glosslint
 ```
 
-Write one term in `.agents/glossary.md` and one Markdown file to test it. Because `eBike` has a capital after its first letter, glosslint enforces `Case: exact` automatically.
+Write one term in `.agents/glossary.md` and one Markdown file to test it. Because `eBike` has a capital right after a letter, glosslint enforces `Case: exact` automatically.
 
 ```md [.agents/glossary.md]
 # Glossary

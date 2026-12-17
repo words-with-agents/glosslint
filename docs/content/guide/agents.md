@@ -9,11 +9,11 @@ Coding agents read `.agents/glossary.md` directly, the same file your linters en
 
 ## Before you start
 
-- Complete [Check your first file](/guide/installation) so your project has `.agents/glossary.md` and `docs/ride.md`.
+- Follow [Check your first file](/guide/installation) through step 3 in a clean project folder, leaving `rack` in `docs/ride.md` for the first run.
 
 ## Wire the script and instructions
 
-Add a `lint:terms` script to `package.json` and document it in `AGENTS.md`:
+Add a `lint:terms` script to `package.json` (keeping your installed dependencies) and document it in `AGENTS.md`:
 
 ```json [package.json]
 {
@@ -29,7 +29,7 @@ Add a `lint:terms` script to `package.json` and document it in `AGENTS.md`:
 Read `.agents/glossary.md` before writing UI copy or docs. Run `npm run lint:terms` after edits, and `npx glosslint doctor --fix` after changing the glossary.
 ```
 
-Run the script before editing:
+With `Return the bike to any rack.` in `docs/ride.md`, run the script before editing:
 
 ```sh
 npm run lint:terms
@@ -51,7 +51,7 @@ No problems in .agents/glossary.md.
 
 ## Review edits and rerun
 
-Pass `--format json` to `glosslint check` when an agent parses findings. Act on each finding's [fix kind](/guide/findings#fix-kinds). Let your runner apply safe autofixes, automatic spelling or casing edits, then reread remaining findings. Read `why` and `nuance` before applying a suggestion or a guessed `context` edit. For a rename, an identifier change glosslint never applies automatically, update every caller yourself.
+Pass `--format json` to `glosslint check` when an agent parses findings. Act on each finding's [fix kind](/guide/findings#fix-kinds). Let your runner apply safe autofixes, automatic spelling or casing edits, then reread remaining findings. Read `why` and `term.nuance` before applying a suggestion or a [guessed `context` edit](/guide/casing#how-glosslint-picks-a-text-kind). For a rename, an identifier change glosslint never applies automatically, update every caller yourself.
 
 After updating `docs/ride.md`, rerun `lint:terms`:
 
@@ -91,7 +91,7 @@ Dock
   Related: Station
 ```
 
-With a [`defineCorpus`](/guide/corpus) module, pass `--corpus <module>` to `npx glosslint print` and `npx glosslint test` ([Command line](/integrations/cli#print)). When served by the docs site, every page also has raw Markdown at `/raw/<page>.md`, such as `/raw/guide/agents.md`, and an index at `/llms.txt`.
+With a [`defineCorpus`](/guide/corpus) module, pass `--corpus <module>` to `npx glosslint print` and `npx glosslint test` ([Command line](/integrations/cli#print)). On the docs site, every page has raw Markdown at `/raw/<page>.md` (such as `/raw/guide/agents.md`), and `/llms.txt` indexes all pages except `/playground` and `/viewer`.
 
 ## Next
 

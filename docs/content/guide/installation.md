@@ -13,7 +13,7 @@ Follow https://glosslint.wordswithagents.com/guide/installation to install gloss
 
 ## Before you start
 
-- Node 22.18 or later in an empty project folder.
+- Node 22.18 or later with `npm`, `npx` and your package manager in a clean project folder holding an empty `package.json` (`{}`).
 
 ::steps
 ### 1. Install glosslint

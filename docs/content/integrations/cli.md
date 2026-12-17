@@ -22,7 +22,7 @@ The CLI is not under package `exports`. Run it from the shell as `npx glosslint`
 | --- | --- |
 | `--glossary <path>` | Reads another glossary file instead of `.agents/glossary.md` in the current folder (all six commands). |
 | `--corpus <module>` | Imports a default-exported [`Corpus`](/guide/corpus) on `check`, `test`, `print`, `explain` and `export` (never `doctor`). Resolves a relative path from cwd, then a package from cwd, then from glosslint's install (such as `glosslint/presets/tech`). |
-| Mutual exclusion | Combining `--corpus` and `--glossary` exits `2` with `GLOSSLINT_USAGE` (`--corpus and --glossary both name the corpus.`). |
+| Mutual exclusion | On the five commands accepting `--corpus`, combining it with `--glossary` exits `2` with `GLOSSLINT_USAGE` (`--corpus and --glossary both name the corpus.`). |
 | Color (`check`, `test`, `doctor`) | `--color` and `--no-color` override auto detection. Otherwise any nonempty `NO_COLOR` disables color even if `FORCE_COLOR` is set. Otherwise `FORCE_COLOR=0` or `false` disables and any other value enables. Else color runs only on a terminal when `TERM` is not `dumb`. JSON stdout never has color codes. |
 
 | Exit code | Meaning |
@@ -38,14 +38,14 @@ Without write flags (`--fix` or `--update-baseline`), `glosslint check` is read-
 | Flag or input | Behavior |
 | --- | --- |
 | `[...paths]` | Mix of files, folders and globs. Missing literal path triggers `"<path>" does not exist.` Deduplicates absolute paths and sorts by display path. |
-| Folder walk and `--ext <list>` | Walks `.md`, `.mdx` and `.txt`, skipping `node_modules` and `.git`. `--ext md,mdx` filters folders only (explicit files and globs bypass it), trims whitespace, strips one leading dot and errors with `--ext is empty.` if none remain. Explicit `.markdown` files parse as Markdown though folder walks omit them by default. |
+| Folder walk and `--ext <list>` | Folder walks select `.md`, `.mdx` and `.txt`. Both folder walks and globs skip `node_modules` and `.git`. `--ext md,mdx` filters folders only (explicit files and globs bypass it), trims whitespace, strips one leading dot and errors with `--ext is empty.` if none remain. Explicit `.markdown` files parse as Markdown though folder walks omit them by default. |
 | Glossary exclusion | Directly loaded glossaries are skipped even by explicit path, symlink or hard link. `--corpus` excludes no glossary by name. |
 | `--format <text\|json>` | Default `text`. Invalid values trigger `Use --format text or --format json.` ([Findings and fixes](/guide/findings)). |
 | `--fix` | Writes eligible autofixes in up to ten passes ([Fixing findings](#fixing-findings)). |
 | `--baseline [file]` | Suppresses findings recorded in `.agents/glossary-baseline.json` or `<file>`. |
 | `--update-baseline [file]` | Replaces the full snapshot at `.agents/glossary-baseline.json` or `<file>` and exits `0`. |
 
-Examples below run in [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic), where `Allow:` permits `check out our` and `roof rack`, fenced code is skipped, `tech` supplies `Apple Pay` and `inclusive` supplies `staffed` for `Manned`.
+Run the next command in [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic), where `Allow:` permits `check out our` and `roof rack`, fenced code is skipped, `tech` supplies `Apple Pay` and `inclusive` supplies `staffed` for `Manned`.
 
 ```sh
 npx glosslint check docs/guide
@@ -88,7 +88,7 @@ In `passes.md`, `day pass` in the heading becomes `Day Pass`, and `Day Pass` in 
 
 The `--fix` flag writes only non-overlapping literal matches marked `autofix` whose replacement differs from the match. It skips guessed `context` changes, avoid-word suggestions, skipped code, frontmatter and ignored lines. Fixing repeats for up to ten passes until no edits remain, so pathological inputs may still change on a second run.
 
-When edits are written, text output prints remaining findings, the fix count and changed files out of checked files, exiting `1` only if findings remain. In a project defining `## eBike` with `docs/ride.md` holding `Unlock your e-bike.`:
+When edits are written, text output prints remaining findings, the fix count and changed files out of checked files, exiting `1` only if findings remain. For this separate example, use the two files from [Introduction](/guide) in a fresh project:
 
 ```sh
 npx glosslint check docs --fix
@@ -102,7 +102,7 @@ Fixed 1 finding in 1 of 1 file.
 
 A baseline is a JSON snapshot of existing findings that reports only new matches. A suppression hides a recorded file, code and text up to its stored count. A stale occurrence is a stored count that no longer appears in checked files.
 
-In a project with `docs/ride.md` (`Return the bike to any rack.`) and `docs/help.txt` (`Use a dock here.`):
+In a separate project, use the `Dock` glossary and original `docs/ride.md` from [step 2 of the quick start](/guide/installation). Add `docs/help.txt` containing `Use a dock here.` Run both commands from that project's root:
 
 ```sh
 npx glosslint check docs --update-baseline
@@ -152,6 +152,8 @@ See [Glossary and configuration errors](/guide/config-errors#glossary-problem-co
 | `--fix` | Rewrites fixable title, field-name and layout problems (`G001`–`G003`) when no blocking problem exists. Repeating `--fix` on a canonical file changes no bytes. Missing `Only in` paths still report `GLOSSLINT_C013`. |
 | `--format <text\|json>` | Default `text` prints code, path, line, reason, fix and term (when not quoted in reason), or `No problems in .agents/glossary.md.` when clean. `json` prints `{ problems, summary }` after fixes, adding `file` to each problem and `file`, `problems`, `fixable` and `fixed` in `summary`. Invalid values trigger `Use --format text or --format json.` |
 
+In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
+
 ```sh
 npx glosslint doctor
 ```
@@ -170,6 +172,8 @@ No problems in .agents/glossary.md.
 > [!WARNING]
 > Piping to `tail` or `sed` replaces `$?` with the last command's exit status unless `pipefail` is set, hiding a non-zero `glosslint` exit.
 
+In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
+
 ```sh
 npx glosslint test | tail -n 3
 ```
@@ -186,6 +190,8 @@ npx glosslint test | tail -n 3
 | --- | --- |
 | `--format md` (default) | Prints Markdown with `Only in` paths relative to the current folder and any reason. |
 | `--format json` | Prints `{ terms, allow }` keeping absolute `onlyIn` paths. Unsupported formats trigger `Use --format md or --format json.` |
+
+In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint print | sed -n '/^## Dock$/,/^$/p'
@@ -206,6 +212,8 @@ A powered stand where one bike is locked.
 | --- | --- |
 | `<query>` | Required (omitting exits `2`). Matches term, abbreviation, `forms`, avoid word, misspelling or mention, showing `Only in` relative to cwd. |
 | Exits | `0` on a match, or `1` with `No term in the corpus matches "<query>".` |
+
+In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint explain e-bike
@@ -232,6 +240,6 @@ Prints YAML unless given `--merge <file>`. See [Share terms with translators](/i
 | Flag | Default | Behavior |
 | --- | --- | --- |
 | `--merge <file>` | none | Updates an existing x18n or diglot YAML file in place. |
-| `--note <full\|short>` | `full` | Outside `--diglot`, sets note to `What` and `How` (`full`) or `What` alone (`short`). Invalid values trigger `--note is "<value>".` recommending `full` or `short`. |
+| `--note <full\|short>` | `full` | Outside `--diglot`, sets `note` to `What` and `How` (`full`) or `What` without `How` (`short`), keeping any `keep (gloss)` notes. Invalid values trigger `--note is "<value>".` recommending `full` or `short`. |
 | `--source-locale <locale>` | `en` | Locale whose `forms` match entries during `--merge` and feed diglot `match` patterns. |
 | `--diglot <locale>` | none | Exports one locale's diglot `terms:` map, bypassing `--note` and using the locale's `Hints` item. |

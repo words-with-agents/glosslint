@@ -10,14 +10,14 @@ icon: i-simple-icons-eslint
 
 ## Before you start
 
-- Install Node.js 22.18+, ESLint `>=9.15.0` and `glosslint`.
+- In a fresh project with Node.js 22.18+, install `glosslint`, ESLint `>=9.15.0`, the parsers your files use and a peer-compatible `typescript` version. For this example: `pnpm add -D glosslint eslint typescript-eslint typescript vue-eslint-parser yaml-eslint-parser`.
 - Create `.agents/glossary.md` by following [Check your first file](/guide/installation).
 
 ## Add glosslint to flat config
 
 `glosslint/eslint` sets no parser of its own. Supply `typescript-eslint`, `vue-eslint-parser`, `yaml-eslint-parser` or `jsonc-eslint-parser` for the files you lint. Plain JavaScript needs no extra parser.
 
-```ts [eslint.config.ts]
+```js [eslint.config.mjs]
 import glosslint from "glosslint/eslint";
 import tseslint from "typescript-eslint";
 import vueParser from "vue-eslint-parser";
@@ -35,13 +35,13 @@ export default [
 ```
 
 > [!NOTE]
-> ESLint needs `jiti` or `--flag unstable_native_nodejs_ts_config` to load `eslint.config.ts`. An `eslint.config.mjs` with the same contents needs neither on Node.js 22.18+.
+> For `eslint.config.ts`, install `jiti` 2.2 or later, or pass `--flag unstable_native_nodejs_ts_config` on ESLint versions that support native Node.js TypeScript loading.
 
 Pass `glossary` to read another glossary file, or `corpus` for a [`defineCorpus`](/guide/corpus) object. Override a rule's severity or turn it off in a config object after the spread, such as `{ rules: { "glosslint/identifier": "off" } }`.
 
 ## Check code and locales
 
-Using [`examples/basic/.agents/glossary.md`](https://github.com/words-with-agents/glosslint/blob/main/examples/basic/.agents/glossary.md) and the config above, add these three files:
+Copy [`examples/basic/.agents/glossary.md`](https://github.com/words-with-agents/glosslint/blob/main/examples/basic/.agents/glossary.md) to `.agents/glossary.md` in place of the quick start glossary, keep `eslint.config.mjs`, and add these three files:
 
 ```yaml [locales/en.yml]
 station:

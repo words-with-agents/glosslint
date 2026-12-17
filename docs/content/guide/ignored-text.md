@@ -22,7 +22,7 @@ glosslint blanks code-shaped spans before matching in ESLint, Oxlint, x18n and t
 | --- | --- |
 | Code literals (`term`, `avoid`) | Imports, exports, spaceless object or class keys, member names, literal types, comparisons, `switch` cases, directives, enum names and tagged templates. |
 | Translation and ignored calls | `<i18n-t keypath>`, dotted keys, and first argument of `t`, `$t`, `te`, `tm` and `ignoreCallees`. |
-| Vue attributes | `class`, `id`, `href`, `data-*` and id-holding `aria-*`. |
+| Vue attributes | Non-text attributes such as `class`, `id`, `href`, `data-*` and id-holding `aria-*`. |
 | Locale files | YAML and JSON keys (string values are checked). YAML block scalars and escape-sensitive strings report without autofix. |
 | Code-shaped strings | Spaceless lowercase keys, `camelCase`, paths, dotted keys (`alarm.activeAlarms`), and strings or templates whose every line is JS source. |
 | Comments and identifiers | Directives (`eslint-disable`, `@ts-expect-error`) in `comment`, shorthand destructuring (`const { daypass } = response`) in `identifier`. |
@@ -32,7 +32,7 @@ glosslint blanks code-shaped spans before matching in ESLint, Oxlint, x18n and t
 | Syntax | Skipped by the CLI |
 | --- | --- |
 | Markdown and MDX | Frontmatter, fenced and inline code, HTML comments and tags, link targets, reference definitions, and `.mdx` lines starting with `import` or `export` plus whitespace. |
-| Comark components | `::note`, `#title` slots, YAML props blocks and styling props (`class`). Component text, slots and text props (`title`, `label`) are checked if they pass the code-shape filter, so single lowercase identifiers are skipped. |
+| Comark components | In `.md` and `.markdown`, glosslint skips markup (`::note`, `#title`), non-text props (`class`) and YAML props syntax. It checks component and slot body text as prose. Text props such as `title` and `label`, including top-level single-line YAML values, must pass the code-shape filter. This skips `title="rack"` but checks `title="Bike rack"`. |
 | Line ignore comments | Inline `<!-- glosslint-ignore -->` skips its line, standalone skips the next nonblank line, with optional reason (`<!-- glosslint-ignore: keeps the #pre-rendering anchor -->`). |
 
 ```md [.agents/glossary.md]

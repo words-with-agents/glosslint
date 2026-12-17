@@ -18,7 +18,7 @@ glosslint ships ESM with ten JavaScript entry points plus `glosslint/package.jso
 | `glosslint/oxlint` | Default JS plugin `{ meta, rules }`, `GlosslintOxlintPlugin`, `GlosslintOxlintSettings` | [Oxlint](/integrations/oxlint), [Options](/integrations/options#oxlint) |
 | `glosslint/x18n` | Default plugin factory `glosslint(options?)`, `GlosslintX18nOptions` | [x18n](/integrations/x18n), [Options](/integrations/options#x18n) |
 | `glosslint/vitehub` | Default Vite plugin `glosslintConsole(options)` | [ViteHub](/integrations/vitehub), [Options](/integrations/options#vitehub) |
-| `glosslint/vitehub/operations` | Default `operations(terms: TermReport[])` returning `[glosslint.list]` (strict empty input), `TermReport` | [ViteHub](/integrations/vitehub) |
+| `glosslint/vitehub/operations` | Default `operations(terms: TermReport[])` returning `[glosslint.list]`, which accepts only `{}` and returns the supplied reports, plus `TermReport` | [ViteHub](/integrations/vitehub) |
 | `glosslint/console` | Default Vue component (`items: TermReport[]`, `query: string`) | [ViteHub](/integrations/vitehub) |
 | `glosslint/presets/tech` | Default `Corpus` (477 `exact` terms, 7 allowed joined spellings) | [Use a preset](/guide/presets) |
 | `glosslint/presets/inclusive` | Default `Corpus` (37 inclusive terms) | [Use a preset](/guide/presets) |
@@ -85,18 +85,18 @@ A matcher (`Matcher`) is a compiled `Corpus` with readonly `corpus` and `check(t
 | `createMatcher` | `createMatcher(corpus: Corpus, options?: MatcherOptions): Matcher`. Pass `{ identifierAvoid: true }` to flag avoid words in `"identifier"` checks. |
 | `check` | `check(matcher: Matcher, text: string, kind?: TextKind): Finding[]`. Calls `matcher.check(text, kind)` with default kind `"unknown"`. |
 | `kindOf` | `kindOf(site: KindSite): TextKind`. Default classifier from `name`, closing punctuation and (when `shown` is `true`) length and capitals. Adapters call it unless custom `kindOf` returns a kind first. |
-| `formatFinding` | `formatFinding(finding: Finding \| CliFinding, options?: FormatOptions): string`. Tree format with optional `why`, `fix`, `term`, `see`. `options.color` defaults to `false`. |
+| `formatFinding` | `formatFinding(finding: Finding \| CliFinding, options?: FormatOptions): string`. Tree format with `term` and optional `why`, `fix` and `see` branches. `options.color` defaults to `false`. |
 | `formatFindings` | `formatFindings(findings: (Finding \| CliFinding)[], options?: FormatOptions): string`. Joins trees with blank lines plus summary (`options.files` adds file count, `options.color` defaults to `false`). |
 | `toJson` | `toJson(findings: CliFinding[], files: number, fixed?: number): CliReport`. Builds the JSON report from positioned `CliFinding[]`, counting files, findings, per-code totals and optional `summary.fixed`. |
-| `testCorpus` | `testCorpus(corpus: Corpus): CorpusTestFailure[]`. Checks `examples.good` and `examples.bad` with `createMatcher(corpus)` and `kindOf({ text, shown: true })`. |
+| `testCorpus` | `testCorpus(corpus: Corpus): CorpusTestFailure[]`. Checks `examples.good` and `examples.bad` with `createMatcher(corpus)` and `kindOf({ text, shown: true })`. Returns one failure for each `good` example reported for its own term and each `bad` example missed for that term. |
 | `printCorpus` | `printCorpus(corpus: Corpus, format: "md" \| "json"): string`. Markdown (detailed `##` sections plus bare terms under `## Spelling`) or pretty JSON `{ terms, allow }`. |
-| `explain` | `explain(corpus: Corpus, query: string): string`. Matches term, abbreviation, locale form, avoid word, matcher findings or mentions, printing details and related terms, or `No term in the corpus matches "<query>".`. |
+| `explain` | `explain(corpus: Corpus, query: string): string`. Matches term, abbreviation, locale form, avoid word, matcher findings or mentions, printing description, nuance, reason, avoid words, examples, links and related terms when present, or `No term in the corpus matches "<query>".`. |
 | `termDecisions` | `termDecisions(term: Term): Record<string, TranslationDecision>`. Maps `translations` to `translate` (stripping full-string backticks) and lets `decisions` override by locale. |
 | `toX18nGlossary` | `toX18nGlossary(corpus: Corpus, options?: X18nGlossaryOptions): X18nGlossaryEntry[]`. Converts non-preset terms, setting `doNotTranslate: true` for `exact` terms whose decisions all keep or have none. `note: "full"` (default) joins `description` and `nuance`. `note: "short"` omits `nuance` while still appending any `keep-gloss` notes after `description`. |
 
 ## Exported types
 
-The main `glosslint` entry exports the types below plus corpus types ([Corpus and term fields](/guide/corpus)), finding types ([Findings and fixes](/guide/findings)) and error exports ([Glossary and configuration errors](/guide/config-errors)). Adapter option types (`GlosslintEslintOptions`, `ModuleOptions`, `GlosslintOxlintPlugin`, `GlosslintOxlintSettings`, `GlosslintX18nOptions`) come from their entry points ([Integration options](/integrations/options)). The `TermReport` type comes from `glosslint/vitehub/operations`.
+Except `TermReport` from `glosslint/vitehub/operations`, the main `glosslint` entry exports the types below. It also exports corpus types ([Corpus and term fields](/guide/corpus)), finding types ([Findings and fixes](/guide/findings)) and error exports ([Glossary and configuration errors](/guide/config-errors)). Adapter option types (`GlosslintEslintOptions`, `ModuleOptions`, `GlosslintOxlintPlugin`, `GlosslintOxlintSettings`, `GlosslintX18nOptions`) come from their entry points ([Integration options](/integrations/options)).
 
 | Type | Shape |
 | --- | --- |

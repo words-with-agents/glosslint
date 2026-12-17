@@ -81,7 +81,7 @@ Each `##` heading starts one term. A term field configures that term, and every 
 
 | Heading rule | Behavior |
 | --- | --- |
-| Inner capital | Names with a capital after the first letter (`eBike`, `SOS`) infer `Case: exact`. |
+| Inner capital | Without a term-level `Case` or `Casing`, names with a capital right after a letter (`eBike`, `SOS`) infer `Case: exact`. |
 | Abbreviations | Trailing parentheses accept comma-separated abbreviations only (`(DP, D)`), each one uppercase letter or a word with an inner capital (`DP`, `D`, `eB`), checked `exact`. Notes like `(day ticket)` fail with `GLOSSLINT_G007`. |
 | Term identity | `Day Pass`, `day-pass` and `dayPass` share one term. An ampersand separates `Bike & Gear` from `Bike Gear`. |
 
@@ -98,11 +98,11 @@ Write each entry as `word` or `word: reason` (split at `: `), inline or under `-
 
 ## Only in
 
-An `Only in` path names a file or folder allowed to write the term as a whole string, with optional `: reason` split like an avoid entry. Paths start in the folder holding `.agents`, or the glossary's folder outside `.agents`. Missing paths fail with [`GLOSSLINT_C013`](/guide/config-errors#corpus-and-cli-codes). Paths cannot name a drive, be absolute, hold `..`, name root or use `*`, `?` or braces. Routes like `pages/[id].vue` are valid. See [`glosslint/only-in`](/integrations/rules#glosslintonly-in).
+An `Only in` path names a file or folder allowed to write the term as a whole string, with an optional `: reason` printed in the finding, split like an avoid entry. Paths start in the folder holding `.agents`, or the glossary's folder outside `.agents`. Missing paths fail with [`GLOSSLINT_C013`](/guide/config-errors#corpus-and-cli-codes). Paths cannot name a drive, be absolute, hold `..`, name root or use `*`, `?` or braces. Routes like `pages/[id].vue` are valid. See [`glosslint/only-in`](/integrations/rules#glosslintonly-in).
 
 ## Translations and forms
 
-glosslint passes `Translations` and `Forms` to [x18n's glossary](/integrations/export#x18n). Each item is `locale: value` with a BCP 47 tag (`fr`, `de`, `pt-BR`). A translation decision tells translators whether to translate or keep a term. A gloss explains a kept term. A form is an alternate locale spelling (`Forms`), a pattern is a backticked regex `` `/calques?/` `` compiled with `u` (bare `/api/` stays plain), and a hint is a translator note (`Hints`).
+glosslint sends translations and plain forms to [x18n's glossary](/integrations/export#x18n). Regex patterns and hints go to [diglot](/integrations/export#diglot). Each item is `locale: value` with a BCP 47 tag (`fr`, `de`, `pt-BR`). A translation decision tells translators whether to translate or keep a term. A gloss explains a kept term. A form is an alternate locale spelling (`Forms`), a pattern is a backticked regex `` `/calques?/` `` compiled with `u` (bare `/api/` stays plain), and a hint is a translator note (`Hints`).
 
 | Field or value | Syntax and validation |
 | --- | --- |
@@ -116,8 +116,8 @@ Keep Prettier and other Markdown formatters off `.agents/glossary.md` because th
 
 | Rule | Detail |
 | --- | --- |
-| Spacing and bullets | Start with `# Glossary` and a blank line. One field per line, no blank lines inside a term or between corpus fields, one blank line before each `##` and after the intro. Use `-` bullets (`*`/`+` are fixable `GLOSSLINT_G003`). `Good`, `Bad`, `Links`, `Forms` and `Hints` are always `-` lists. |
-| Wrapping | Lines after a text field join it even starting with `Word:`. Indented lines wrap unless starting with an exact field name. Unindented `Word:` after an inline list (`Allow: text`) is `GLOSSLINT_G004`. Values wrap inside closing backticks or gloss parens, or after a trailing comma (where an unindented 3+-letter word one edit from a field name like `Preset:` is `GLOSSLINT_G004`, while `ja: ドック` still wraps). |
+| Spacing and bullets | Start with `# Glossary` and a blank line. One field per line, no blank lines between a heading and its fields or between fields, one blank line before each `##` and after the intro. Use `-` bullets (`*`/`+` are fixable `GLOSSLINT_G003`). `Good`, `Bad`, `Links`, `Forms` and `Hints` are always `-` lists. |
+| Wrapping | A text field can span paragraphs. Non-field lines after it join it even starting with `Word:`, while an exact or near-miss field name starts another field. An indented line wraps a list value unless starting with an exact field name. Unindented `Word:` after an inline list (`Allow: text`) is `GLOSSLINT_G004`. Comma-list values wrap inside an open backtick span or `Translations` gloss parenthesis that closes before the next field, or after a trailing comma (where an unindented 3+-letter word one edit from a field name like `Preset:` is `GLOSSLINT_G004`, while `ja: ドック` still wraps). |
 
 ## A glossary per folder
 

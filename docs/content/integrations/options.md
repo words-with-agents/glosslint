@@ -32,15 +32,15 @@ Look up every adapter option, peer dependency, default and precedence rule below
 | `glossary` | `string` | `".agents/glossary.md"` | Looked up in app `rootDir`, then workspace root. Mutually exclusive with `corpus`. |
 | `corpus` | `string` | none | Module path from `rootDir` or package whose default export is a corpus, as in CLI `--corpus`. Mutually exclusive with `glossary`. |
 | `sourceLocale` | `string` | `i18n.defaultLocale` | Locale the glossary is written in. |
-| `localeFiles` | `string[] \| false` | source locale `file` or `files` | ESLint globs for source locale files. `false` lints no locale files. |
+| `localeFiles` | `string[] \| false` | source locale `file` or `files` | ESLint globs for source locale files. `false` skips all detected locale files. |
 | `eslint` | `boolean \| { files?: string[]; ignoreCallees?: string[]; identifierAvoid?: boolean }` | `true` | `false` adds nothing to ESLint and keeps only the glossary check. `eslint.files` defaults to every file ESLint lints with locale files added. `eslint.ignoreCallees` and `eslint.identifierAvoid` match ESLint's defaults. |
 
 | Source-locale discovery and parsers | Behavior |
 | --- | --- |
-| Precedence | First set of `glosslint.sourceLocale`, `i18n.defaultLocale`, and the single locale left after `i18n.bundle.onlyLocales`. |
+| Precedence | Used when `localeFiles` is omitted: `glosslint.sourceLocale`, else `i18n.defaultLocale`, else the single active locale after `i18n.bundle.onlyLocales`. An inactive `sourceLocale` or `defaultLocale` warns and skips detected locales instead of falling through. |
 | Layer lookup | Reads `file` or `files` from each layer's `i18n` config and `@nuxtjs/i18n` module tuple under `<layer>/<restructureDir ?? "i18n">/<langDir ?? "locales">/<file>`. With `restructureDir: false` in i18n 9, `langDir` resolves from layer `srcDir` (default `srcDir`). Empty `restructureDir` or `langDir` means the parent folder. |
 | Overrides and edge cases | Bare locale codes and `node_modules` layers count toward source selection, while files in packaged layers are not linted automatically. Shared source and translated locale files are linted. Dynamically registered locales need `glosslint.localeFiles`. An explicit `localeFiles` list overrides inference (unmatched detected locale files are skipped even if another config parses them). `localeFiles: false` or failed inference without an explicit list skips every detected locale file. |
-| Parsers | `.json`, `.json5` and `.jsonc` get `jsonc-eslint-parser`. `.yml` and `.yaml` get `yaml-eslint-parser`. `.ts` and `.js` locales get no parser (already parsed as code). Both parsers ship as glosslint dependencies. |
+| Parsers | `.json`, `.json5` and `.jsonc` get `jsonc-eslint-parser`. `.yml` and `.yaml` get `yaml-eslint-parser`. `.ts` and `.js` locales get no parser (already parsed as code). Both parsers ship as glosslint dependencies. Automatic mode resolves them from glosslint, while [manual setup](/integrations/nuxt#manual-setup) needs direct installs. |
 
 ## Oxlint
 

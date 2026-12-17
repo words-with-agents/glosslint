@@ -10,7 +10,7 @@ icon: i-simple-icons-nuxt
 
 ## Before you start
 
-- Install Nuxt 4, `@nuxt/kit >= 4.0.0`, `@nuxt/eslint` and `glosslint`.
+- In a Nuxt 4 app (`@nuxt/kit >= 4.0.0`), run `pnpm add -D glosslint @nuxt/eslint eslint @nuxtjs/i18n`. Omit `@nuxtjs/i18n` from the install and `modules` if you omit `i18n`.
 - Create `.agents/glossary.md` ([Check your first file](/guide/installation)).
 
 ## Add the module
@@ -36,13 +36,13 @@ import withNuxt from "./.nuxt/eslint.config.mjs";
 export default withNuxt();
 ```
 
-Using `@nuxt/eslint`'s `eslint:config:addons` hook, the module adds `...glosslint({ ... })` from `glosslint/eslint`. It adds `jsonc-eslint-parser` or `yaml-eslint-parser` for source locale files, the one place glosslint sets a parser. Every other locale goes into `ignores`, even when your config parses every YAML file.
+Using `@nuxt/eslint`'s `eslint:config:addons` hook, the module adds `...glosslint({ ... })` from `glosslint/eslint`. It adds `jsonc-eslint-parser` or `yaml-eslint-parser` for source locale files, the one place glosslint sets a parser. By default, it ignores detected translation-only files even if your config parses all YAML, keeping files shared with the source locale.
 
 With `corpus`, Nuxt skips the glossary check and passes the resolved module to ESLint when `eslint` is enabled. Setting both `glossary` and `corpus` throws [`GLOSSLINT_C012`](/guide/config-errors#corpus-and-cli-codes), failing `nuxt prepare` and `nuxt build` with exit `1`. The output states the cause and fix without the code, and removing one option restores `prepare`.
 
 ## Check the example app
 
-[`examples/nuxt`](https://github.com/words-with-agents/glosslint/tree/main/examples/nuxt) sets `defaultLocale: "en"` with `en.yml` and `fr.yml`, repeating `"rack"` and `"check-out"` in `fr.yml`.
+To reproduce this output, copy `.agents/glossary.md`, `app/app.vue` and both `i18n/locales/*.yml` files from [`examples/nuxt`](https://github.com/words-with-agents/glosslint/tree/main/examples/nuxt) alongside the configs above. Run both commands from the app root. The French file repeats `rack` and `check-out`.
 
 ```sh
 npx nuxt prepare
@@ -82,13 +82,13 @@ Setup issues log a warning with a fix without stopping Nuxt. Except where noted,
 | `eslint.config: false` | Warns to remove `config: false`, or set `glosslint.eslint: false` and spread `glosslint()` manually. Skips ESLint. |
 | Duplicate `glosslint/eslint` import | Warns if `eslint.config.*` already imports `glosslint/eslint` and adds no second copy, which ESLint would reject. |
 | Glossary problems | Prints what `glosslint doctor` prints as one warning starting with `` `npx glosslint doctor` reports: `` and each fix. Fixable problems and example failures do not stop linting. Blocking problems or a missing `Only in` path skip ESLint setup so the rest of ESLint still runs. |
-| Unresolved source locale | With multiple `@nuxtjs/i18n` locales and no `defaultLocale`, or an unknown `sourceLocale`, warns and lints code only. Without `@nuxtjs/i18n` or with `eslint: false`, the module says nothing about locales. |
+| Unresolved source locale | With automatic detection and active locales, the module warns and lints code only if the selected locale is inactive or several active locales remain with neither `sourceLocale` nor `defaultLocale`. Set `glosslint.sourceLocale` to an active code. Explicit `localeFiles`, `eslint: false` or no `@nuxtjs/i18n` bypass that warning. |
 
-Without `@nuxtjs/i18n`, the module lints code only, and `localeFiles` applies the same parsers and rules. glosslint reads locale string values, never keys, using the key above each value for its text kind ([Casing and text kinds](/guide/casing)).
+Without `@nuxtjs/i18n`, set `localeFiles` to apply the same parsers and rules to your source messages. glosslint reads locale string values, never keys, using the key above each value for its text kind ([Casing and text kinds](/guide/casing)).
 
 ## Manual setup
 
-`nuxt.config` cannot pass a `kindOf` function to the generated config. Set `glosslint: { eslint: false }` (keeping the startup glossary check) and spread `glosslint()` in `withNuxt()`. Add `jsonc-eslint-parser` (or `yaml-eslint-parser` for `.yml`) first, since `withNuxt` includes neither, and exclude translated locales in [`ignores`](/integrations/options#eslint) if another config parses them.
+`nuxt.config` cannot pass a `kindOf` function to the generated config. Set `glosslint: { eslint: false }` (keeping the startup glossary check) and spread `glosslint()` in `withNuxt()`. Install `jsonc-eslint-parser` (or `yaml-eslint-parser` for `.yml`) directly for strict package managers like pnpm and add it first, since `withNuxt` includes neither. Exclude translated locales in [`ignores`](/integrations/options#eslint) if another config parses them.
 
 ```js [eslint.config.mjs]
 import glosslint from "glosslint/eslint";

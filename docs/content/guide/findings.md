@@ -6,13 +6,13 @@ navigation.group: Reference
 icon: i-lucide-list-checks
 ---
 
-A finding names the finding code, matched text, message and term. Its `why`, `term.description`, `term.nuance`, `fix` and `see` fields are optional. They are omitted when undefined or when an in-place edit is unsafe.
+A finding names the finding code, matched text, message and term. Its `why`, `term.description`, `term.nuance`, `fix` and `see` fields are optional. An unsafe edit can omit `fix` while keeping the other fields.
 
 ## CLI report
 
 A CLI report (`CliReport`) is the `{ findings, summary }` object printed by `glosslint check --format json`. `summary` counts `files`, `findings` and each code. With `--fix`, `summary.fixed` counts edits written and `findings` lists what remains.
 
-Without `--format json`, `glosslint check` prints a tree starting with `[CODE] "text" in file:line:column`, optional `why`, `fix`, `term` and `see` branches, and a summary line. In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
+Without `--format json`, `glosslint check` prints a tree starting with `[CODE] "text" in file:line:column`, a `term` branch, optional `why`, `fix` and `see` branches, and a summary line. In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint check docs/guide/riding.md --format json
@@ -74,7 +74,7 @@ npx glosslint check docs/guide/riding.md --format json
 
 ## Fields
 
-`CliFinding` adds file positions, `fix.result` (the line after replacing `text`) and `TermSummary` (`Pick<Term, "term" | "description" | "nuance">`) to a matcher `Finding`.
+`CliFinding` adds file positions, `fix.result` (a replacement preview with whitespace collapsed and trimmed) and `TermSummary` (`Pick<Term, "term" | "description" | "nuance">`) to a matcher `Finding`.
 
 | Field | Meaning |
 | --- | --- |
@@ -83,7 +83,7 @@ npx glosslint check docs/guide/riding.md --format json
 | `start`, `end` | Character offsets (0-based start and exclusive end) in the file. |
 | `text` | Matched text as written. |
 | `message` | One-line diagnostic printed by ESLint and Oxlint. |
-| `why` | Optional avoid reason, else `Why`, else `How`. |
+| `why` | Optional entry reason (from an avoid entry or one matching a split spelling), then term `Why` for avoid findings, then `How` when available. |
 | `fix` | Optional `{ kind, replace, result }`. Omitted when unsafe in place, such as across a line break. |
 | `term` | `TermSummary` (`{ term, description?, nuance? }`). |
 | `see` | Optional first URL from `Links`. |
@@ -106,8 +106,8 @@ A fix kind (`FixKind` on `Fix`, `{ kind, replace }`) states whether a runner may
 
 | Kind | Meaning |
 | --- | --- |
-| `autofix` | Safe spelling or casing fix (`e-bike` to `eBike`). On a guessed `context` kind, ESLint and Oxlint offer a suggestion, x18n drops `safe` so `--fix` skips it, and CLI `--fix` skips it. |
-| `suggestion` | Avoid-word replacement (`rack` to `dock`) with reason and meaning for a person to confirm. |
-| `rename` | Split identifier name (`daypassTotal`), never applied automatically because it touches callers. |
+| `autofix` | Safe spelling or casing fix (`e-bike` to `eBike`). For a `context` term on a guessed text kind, ESLint and Oxlint offer a suggestion, x18n drops `safe` so `--fix` skips it, and CLI `--fix` skips it (CLI `--fix` also requires a differing literal match in source). |
+| `suggestion` | Avoid-word replacement for review (`rack` to `dock`). Reason and meaning are optional. |
+| `rename` | Identifier change (`daypassTotal`), including avoid words when `identifierAvoid` is enabled. Update callers manually. |
 
 `createMatcher(corpus).check(text, kind)` returns `Finding[]`, omitting `file`, `line`, `column` and `fix.result` while attaching the full `Term`. Format findings with [JavaScript API](/guide/api) or automate edits with [Command line](/integrations/cli#fixing-findings).
