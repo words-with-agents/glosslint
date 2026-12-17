@@ -1,11 +1,19 @@
 ---
-title: Coding agents
-description: Wire glosslint into package.json and AGENTS.md so coding agents read your glossary and check their own edits.
-navigation.order: 9
+title: Check edits with a coding agent
+description: Wire AGENTS.md to a package.json script so coding agents look up terms, review edits and verify clean runs.
+navigation.order: 3
 icon: i-lucide-bot
 ---
 
-Coding agents read [`.agents/glossary.md`](/guide/glossary) directly, the same file ESLint, Oxlint, x18n, and the CLI check. Add a script in `package.json` and run it in CI:
+Coding agents read `.agents/glossary.md` directly, the same file your linters enforce. Wire the `glosslint` binary into `package.json` and point agents to it from `AGENTS.md`.
+
+## Before you start
+
+- Complete [Check your first file](/guide/installation) so your project has `.agents/glossary.md` and `docs/ride.md`.
+
+## Wire the script and instructions
+
+Add a `lint:terms` script to `package.json` and document it in `AGENTS.md`:
 
 ```json [package.json]
 {
@@ -15,35 +23,64 @@ Coding agents read [`.agents/glossary.md`](/guide/glossary) directly, the same f
 }
 ```
 
-Both commands exit `0` when clean and `1` on problems or findings, so `lint:terms` fails CI when the glossary is broken or docs drift. Point agents at the glossary and the script in `AGENTS.md`:
-
 ```md [AGENTS.md]
 ## Vocabulary
 
 Read `.agents/glossary.md` before writing UI copy or docs. Run `npm run lint:terms` after edits, and `npx glosslint doctor --fix` after changing the glossary.
 ```
 
-Put a link to the format guide under the glossary's title so an agent opening the file alone can still check its syntax:
+Run the script before editing:
 
-```md [.agents/glossary.md]
-# Glossary
-
-<!-- Format and checks: https://glosslint.wordswithagents.com/guide/glossary -->
+```sh
+npm run lint:terms
 ```
 
-If you also use [`defineCorpus`](/guide/corpus), pass its module with `--corpus`: export the merged corpus with `npx glosslint print --corpus <module>` and run `npx glosslint test --corpus <module>` after changes. See [CLI](/integrations/cli#print).
+```txt [Output]
 
-## Agent workflow
+> lint:terms
+> glosslint doctor && glosslint check docs
 
-1. Read `.agents/glossary.md` before writing copy or docs, or run `npx glosslint explain <word>` when unsure which term to use.
-2. Run your project linter, such as [ESLint](/integrations/eslint) or [Oxlint](/integrations/oxlint), and `lint:terms`, or pass `--format json` to `glosslint check` for structured output.
-3. Follow each finding's `fix.kind`: apply `autofix` as given, read `why` and `nuance` before applying a `suggestion`, and update every caller for a `rename`.
+No problems in .agents/glossary.md.
+[GLOSSLINT_AVOID] "rack" in docs/ride.md:1:24
+├▶ why: Racks are unpowered.
+├▶ fix: Use "dock": "Return the bike to any dock."
+╰▶ term: Dock, a powered stand where one bike is locked.
+
+1 finding in 1 of 1 file.
+```
+
+## Review edits and rerun
+
+Pass `--format json` to `glosslint check` when an agent parses findings. Act on each finding's [fix kind](/guide/findings#fix-kinds). Let your runner apply safe autofixes, automatic spelling or casing edits, then reread remaining findings. Read `why` and `nuance` before applying a suggestion or a guessed `context` edit. For a rename, an identifier change glosslint never applies automatically, update every caller yourself.
+
+After updating `docs/ride.md`, rerun `lint:terms`:
+
+```md [docs/ride.md]
+Return the bike to any dock.
+```
+
+```sh
+npm run lint:terms
+```
+
+```txt [Output]
+
+> lint:terms
+> glosslint doctor && glosslint check docs
+
+No problems in .agents/glossary.md.
+No findings in 1 file.
+```
+
+## Look up a word
+
+Run `npx glosslint explain <word>` to see which term a word belongs to. In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint explain rack
 ```
 
-```txt
+```txt [Output]
 Dock
   "rack" is an avoid word for Dock. Racks are unpowered.
   A powered stand where one bike is locked.
@@ -54,8 +91,10 @@ Dock
   Related: Station
 ```
 
-See [Findings](/guide/findings) for the JSON output and [CLI](/integrations/cli) for all commands.
+With a [`defineCorpus`](/guide/corpus) module, pass `--corpus <module>` to `npx glosslint print` and `npx glosslint test` ([Command line](/integrations/cli#print)). When served by the docs site, every page also has raw Markdown at `/raw/<page>.md`, such as `/raw/guide/agents.md`, and an index at `/llms.txt`.
 
-## Markdown docs
+## Next
 
-Every page on this site has a raw Markdown copy at `/raw/<page>.md`, such as `/raw/guide/agents.md`, and a full index at `/llms.txt`.
+- [Findings and fixes](/guide/findings), inspect JSON reports and fix kinds
+- [Command line](/integrations/cli), check every CLI flag and exit code
+- [Integrations](/integrations), connect ESLint, Oxlint, Nuxt or x18n

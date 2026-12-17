@@ -20,10 +20,11 @@ seo.title: glosslint playground
 seo.index: false
 ---
 
-The example is a small Vue app for a bike-share service, with a few wrong words. Its glossary, `.agents/glossary.md`, says to write "eBike", to say "dock" instead of "rack", and to call people riders, not customers.
+This bike-share Vue app runs glosslint's own code in your browser. Its glossary requires `eBike`, prefers `dock` over `rack` and prefers `Rider` over `customer`.
 
-- **Lint** runs `glosslint check` on `docs/`, ESLint with the glosslint rules on the components and scripts in `src/`, and `x18n check` on `locales/en.json`.
-- **Doctor** checks the glossary file itself.
-- Hover or tap a finding to see what it means and to apply its fix. **Fix all** applies every fix that needs no choice, as each tool's `--fix` does.
+- **Lint** checks `docs/` with `glosslint check`, `src/` with ESLint and `locales/en.json` with x18n.
+- **Doctor** checks the glossary file.
+- Hover or tap a finding to read it and apply an available quick fix.
+- **Fix all** runs glossary, ESLint and x18n fixes, then applies Markdown `autofix` edits in one pass. Unlike the CLI, it skips repeated passes and guessed-`context` filtering.
 
-Everything runs in your browser with glosslint's own code. Edit any file and the output updates.
+Edit any file to rerun the last command and update output.

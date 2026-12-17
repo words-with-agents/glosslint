@@ -11,7 +11,7 @@
 
 [![docs](https://comark-ui.onmax.me/badge.svg?label=docs&value=glosslint.wordswithagents.com)](https://glosslint.wordswithagents.com)
 
-glosslint checks your product's vocabulary against one Markdown file, `.agents/glossary.md`. People and coding agents read that file directly, while ESLint, Oxlint, x18n and the CLI enforce it on code, source-locale messages and docs. Translated messages aren't checked: `toX18nGlossary` hands the terms, with any `translations` and `forms`, to x18n's glossary for translators, and `glosslint export --diglot <locale>` writes a locale's decisions, accepted forms and hints into its diglot glossary. Every finding carries the reason and meaning alongside the fix.
+glosslint checks your product's vocabulary against one Markdown file, `.agents/glossary.md`. People and coding agents read that file directly, while ESLint, Oxlint, x18n and the CLI enforce it on code, source-locale messages and docs. Translated messages aren't checked: `toX18nGlossary` hands the terms, with any `translations` and `forms`, to x18n's glossary for translators, and `glosslint export --diglot <locale>` writes a locale's decisions, accepted forms and hints into its diglot glossary. Each finding names the term and adds the reason, meaning and fix when they apply.
 
 [Docs](https://glosslint.wordswithagents.com) · [Installation](https://glosslint.wordswithagents.com/guide/installation) · [CLI](https://glosslint.wordswithagents.com/integrations/cli)
 
@@ -86,7 +86,7 @@ Here is one finding from `examples/basic`:
 - [Oxlint](https://glosslint.wordswithagents.com/integrations/oxlint): add `"glosslint/oxlint"` to `jsPlugins` in `.oxlintrc.json` to run the rules on JavaScript, TypeScript and Vue `<script>` blocks (Oxlint JS plugins are alpha).
 - [x18n](https://glosslint.wordswithagents.com/integrations/x18n): check source-locale messages and hard-coded strings, and pass the corpus to `toX18nGlossary` for x18n's glossary.
 - [CLI](https://glosslint.wordswithagents.com/integrations/cli): checks Markdown, MDX and text files and fixes them with `--fix`, adopts a large docs tree with `--update-baseline` and `--baseline`, tests term examples, prints corpora and explains words from the terminal.
-- [ViteHub Console](https://glosslint.wordswithagents.com/integrations/vitehub): review findings by term and see the location, reason and suggested replacement for each one.
+- [ViteHub Console](https://glosslint.wordswithagents.com/integrations/vitehub): review findings by term with each location, term details and replacement when one is safe.
 
 ## Doctor
 

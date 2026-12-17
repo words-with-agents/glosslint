@@ -1,55 +1,50 @@
 ---
 title: Introduction to glosslint
-description: Check your product vocabulary from one glossary file across code, source-locale messages, and Markdown docs.
+description: Check product terminology across code, source-locale messages and Markdown docs from one glossary file.
 navigation.order: 1
 navigation.title: Introduction
 icon: i-lucide-book-open
 ---
 
-glosslint checks your product vocabulary across code, source-locale messages, and Markdown docs from one file, [`.agents/glossary.md`](/guide/glossary). It doesn't check translated messages: [`toX18nGlossary`](/integrations/x18n) passes your terms, with any `translations` and `forms`, to x18n's glossary for translators, and `glosslint explain` also finds a term by its `forms`.
+glosslint checks your product vocabulary from one Markdown file, `.agents/glossary.md`, which every runner reads by default. Each mismatch between your text and that glossary is a finding.
+
+```sh pm
+pnpm add -D glosslint
+```
+
+Write one term in `.agents/glossary.md` and one Markdown file to test it. Because `eBike` has a capital after its first letter, glosslint enforces `Case: exact` automatically.
 
 ```md [.agents/glossary.md]
 # Glossary
 
-Presets: tech, inclusive
-
-## Dock
-What: A powered stand where one bike is locked.
-Avoid:
-- rack: Racks are unpowered.
-
 ## eBike
-
-## Day Pass (DP)
-Case: context
 ```
 
-Four runners read it by default:
+```md [docs/ride.md]
+Unlock your e-bike.
+```
 
-::card-group
-:::card{title="ESLint" icon="i-simple-icons-eslint" to="/integrations/eslint"}
-JS, TS, Vue, and YAML locales
-:::
+```sh
+npx glosslint check docs
+```
 
-:::card{title="Oxlint" icon="i-simple-icons-oxc" to="/integrations/oxlint"}
-JS, TS, and Vue script blocks
-:::
+```txt [Output]
+[GLOSSLINT_TERM] "e-bike" in docs/ride.md:1:13
+├▶ fix: Change to "eBike": "Unlock your eBike."
+╰▶ term: eBike
 
-:::card{title="x18n" icon="i-lucide-languages" to="/integrations/x18n"}
-Source messages and translator glossary export
-:::
+1 finding in 1 of 1 file.
+```
 
-:::card{title="CLI" icon="i-lucide-terminal" to="/integrations/cli"}
-Markdown docs, doctor, test, and explain
-:::
-::
+## When to use it
 
-## Three finding codes
+- Keep product names, UI labels, code identifiers and Markdown docs consistent across people and coding agents.
+- Check messages in your source locale, the primary language your product is authored in, and export terms for translators.
 
-| Code | What it reports | Fix |
-| --- | --- | --- |
-| `GLOSSLINT_TERM` | Wrong word splits or hyphens, such as `e-bike` for `eBike`, or split identifiers | `autofix`, or `rename` on identifiers |
-| `GLOSSLINT_AVOID` | Avoid words, such as `rack` instead of `Dock` | `suggestion` with reason and meaning |
-| `GLOSSLINT_CASE` | Wrong capitals on `exact`, `context`, or abbreviated terms | `autofix`, or `suggestion` when kind is guessed |
+Use a spellchecker or style linter for general spelling and grammar. Use a translation linter for translated files because glosslint checks only the source locale.
 
-See [Findings](/guide/findings) for the JSON shape. Examples in this guide come from [`examples/basic`](https://github.com/words-with-agents/glosslint/blob/main/examples/basic).
+## Next
+
+- [Check your first file](/guide/installation), set up a two-file project, run `doctor` and verify an edit
+- [Integrations](/integrations), pick ESLint, Oxlint, Nuxt, x18n, ViteHub or the CLI
+- [The glossary file](/guide/glossary), look up every corpus and term field

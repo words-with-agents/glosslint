@@ -1,23 +1,18 @@
 ---
-title: Built-in presets
-description: Extend the built-in tech and inclusive presets from your glossary or config file, and override or turn off entries.
-navigation.order: 7
+title: Use a preset
+description: Load the built-in tech and inclusive presets in your glossary or corpus, override a single term or silence entries.
+navigation.order: 4
 icon: i-lucide-layers
 ---
 
-glosslint ships two presets, `tech` and `inclusive`. Their keys do not overlap, so you can extend both at once.
+A preset is a built-in corpus you can extend from your glossary or code. glosslint ships two optional presets with non-overlapping keys, so you can enable both at once.
 
-## Tech
+- `tech` (`glosslint/presets/tech`): 477 product and technology names built from [case-police](https://github.com/antfu/case-police), such as `GitHub` and `Apple Pay`, plus 7 allowed joined spellings. Every term uses `exact` casing with `skip: ["lower", "upper"]`, so `github` and `GITHUB` pass while `Github` fails.
+- `inclusive` (`glosslint/presets/inclusive`): 37 terms with avoid reasons, examples and an empty `allow` list. It suggests `allowlist` for `"whitelist"` and `placeholder` for `"dummy data"`. It flags phrases like `"master server"` while leaving uses like a git `master` branch alone.
 
-`glosslint/presets/tech` checks the casing of product and technology names like `GitHub` and `Apple Pay`. It is built from [case-police](https://github.com/antfu/case-police) and skips all-lowercase and all-uppercase words, so `github` and `GITHUB` pass while `Github` is reported. Browse [`src/presets/tech.ts`](https://github.com/words-with-agents/glosslint/blob/main/src/presets/tech.ts) or read [Coming from case-police](/guide/case-police).
+## Load presets
 
-## Inclusive
-
-`glosslint/presets/inclusive` flags non-inclusive terms and suggests replacements, such as `allowlist` for `"whitelist"` or `placeholder` for `"dummy data"`. Everyday technical uses like a git `master` branch are left alone; only specific phrases like `"master server"` are flagged. See [`src/presets/inclusive.ts`](https://github.com/words-with-agents/glosslint/blob/main/src/presets/inclusive.ts) for the full list.
-
-## Use a preset
-
-List presets under `Presets:` in [`.agents/glossary.md`](/guide/glossary):
+List presets under `Presets:` in `.agents/glossary.md`, then check `docs/guide.md`:
 
 ```md [.agents/glossary.md]
 # Glossary
@@ -25,21 +20,46 @@ List presets under `Presets:` in [`.agents/glossary.md`](/guide/glossary):
 Presets: tech, inclusive
 ```
 
-Or import them in [`defineCorpus`](/guide/corpus):
+```md [docs/guide.md]
+Use Github or github. Use a whitelist. Pay with Apple pay.
+```
 
-```ts
+```sh
+npx glosslint check docs
+```
+
+```txt [Output]
+[GLOSSLINT_CASE] "Github" in docs/guide.md:1:5
+├▶ fix: Change to "GitHub": "Use GitHub or github. Use a whitelist. Pay with Apple pay."
+╰▶ term: GitHub
+
+[GLOSSLINT_AVOID] "whitelist" in docs/guide.md:1:29
+├▶ why: It ties white to good and permitted.
+├▶ fix: Use "allowlist": "Use Github or github. Use a allowlist. Pay with Apple pay."
+╰▶ term: allowlist, a list of entries that are let through.
+
+[GLOSSLINT_CASE] "Apple pay" in docs/guide.md:1:49
+├▶ fix: Change to "Apple Pay": "Use Github or github. Use a whitelist. Pay with Apple Pay."
+╰▶ term: Apple Pay
+
+3 findings in 1 of 1 file.
+```
+
+Notice `"a allowlist"` still needs a human edit. In code, import the default `Corpus` exports into [`defineCorpus`](/guide/corpus):
+
+```ts [glossary.ts]
 import { defineCorpus, fromGlossary } from "glosslint";
 import inclusive from "glosslint/presets/inclusive";
 import tech from "glosslint/presets/tech";
 
-const corpus = defineCorpus({
+export default defineCorpus({
   extends: [tech, inclusive, fromGlossary()],
 });
 ```
 
 ## Override a term
 
-Defining a term with the same name replaces the preset entry completely, so `## GitHub` drops `tech`'s `skip` setting and checks `github` and `GITHUB` too. See [Merge order](/guide/corpus#merge-order).
+Defining a term replaces the preset entry whole. Adding `## GitHub` drops `tech`'s `skip` list and flags `github` and `GITHUB` on the same `docs/guide.md`:
 
 ```md [.agents/glossary.md]
 # Glossary
@@ -49,9 +69,29 @@ Presets: tech
 ## GitHub
 ```
 
-## Turn a term off
+```sh
+npx glosslint check docs
+```
 
-Add a word to `Allow:` to silence it, listing both spaced and joined forms for multi-word terms because spaces only match separators.
+```txt [Output]
+[GLOSSLINT_CASE] "Github" in docs/guide.md:1:5
+├▶ fix: Change to "GitHub": "Use GitHub or github. Use a whitelist. Pay with Apple pay."
+╰▶ term: GitHub
+
+[GLOSSLINT_CASE] "github" in docs/guide.md:1:15
+├▶ fix: Change to "GitHub": "Use Github or GitHub. Use a whitelist. Pay with Apple pay."
+╰▶ term: GitHub
+
+[GLOSSLINT_CASE] "Apple pay" in docs/guide.md:1:49
+├▶ fix: Change to "Apple Pay": "Use Github or github. Use a whitelist. Pay with Apple Pay."
+╰▶ term: Apple Pay
+
+3 findings in 1 of 1 file.
+```
+
+## Allow a word or phrase
+
+An allowed phrase is text glosslint never flags. Add entries under `Allow:` to silence a preset term. List both spaced and joined forms for multi-word names because spaces match separators only:
 
 ```md [.agents/glossary.md]
 # Glossary
@@ -59,3 +99,21 @@ Add a word to `Allow:` to silence it, listing both spaced and joined forms for m
 Presets: tech, inclusive
 Allow: Apple Pay, ApplePay, whitelist
 ```
+
+```sh
+npx glosslint check docs
+```
+
+```txt [Output]
+[GLOSSLINT_CASE] "Github" in docs/guide.md:1:5
+├▶ fix: Change to "GitHub": "Use GitHub or github. Use a whitelist. Pay with Apple pay."
+╰▶ term: GitHub
+
+1 finding in 1 of 1 file.
+```
+
+## Next
+
+- [case-police spellings](/guide/case-police), inspect the seven joined spellings in `tech`
+- [Corpus and term fields](/guide/corpus#merge-order), read merge order rules
+- [The glossary file](/guide/glossary), look up every glossary field

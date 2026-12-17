@@ -1,23 +1,33 @@
 ---
-title: Integrations overview
-description: Connect your glossary to ESLint, Oxlint, x18n, and the CLI to check JavaScript, TypeScript, Vue, YAML and JSON locales, and Markdown docs.
-navigation.order: 1
+title: Integrations
 navigation.title: Overview
+description: Choose the glosslint runner or plugin for JavaScript, TypeScript, Vue, Nuxt, x18n, ViteHub Console or Markdown docs.
+navigation.order: 1
 icon: i-lucide-plug
 ---
 
-Every integration reads [`.agents/glossary.md`](/guide/glossary) by default, or a [`defineCorpus`](/guide/corpus) corpus you pass in when you need TypeScript options. Pick the ones that fit your repository.
+A runner checks text against your glossary or corpus. A plugin connects glosslint to ESLint, Oxlint, x18n or Vite.
 
-- **[ESLint](/integrations/eslint).** Checks JS, TS, Vue templates and `<script>`, YAML and JSON locales, comments, and identifiers, with autofixes via `eslint --fix`.
-- **[Nuxt](/integrations/nuxt).** The `glosslint/nuxt` module adds glosslint to the ESLint config `@nuxt/eslint` generates, for `.ts`, `.vue`, and the `@nuxtjs/i18n` source locale, with autofixes via `eslint --fix`. It checks the glossary when Nuxt starts.
-- **[Oxlint](/integrations/oxlint).** Checks JS, TS, Vue `<script>`, comments, and identifiers via Oxlint's alpha JS plugins without Vue templates or YAML, with autofixes via `oxlint --fix`.
-- **[x18n](/integrations/x18n).** Checks source-locale messages and hard-coded strings, fixes messages with `x18n check --fix`, and exports terms through `toX18nGlossary`.
-- **[CLI](/integrations/cli).** Checks Markdown, MDX, and plain text files read-only, and repairs `.agents/glossary.md` with `doctor --fix`.
-- **[ViteHub Console](/integrations/vitehub).** Read each term alongside its findings and search by word or file path.
+Every runner reads [`.agents/glossary.md`](/guide/glossary) by default, while corpus support varies by tool. Oxlint reads a glossary file only. ESLint and x18n accept a glossary file or a [`Corpus`](/guide/corpus) object. The CLI, Nuxt and ViteHub accept a glossary file or a corpus module.
+
+## Choose by input
+
+| Tool | Checks | Writes | Input form | Setup |
+| --- | --- | --- | --- | --- |
+| ESLint | JS, TS, Vue templates and `<script>`, YAML and JSON locales, comments, identifiers | Autofixes via `eslint --fix` | Glossary file or `Corpus` object (`glosslint({ corpus })` in `eslint.config.ts`) | [Check code and locales](/integrations/eslint) |
+| Nuxt | Vue, TS and `@nuxtjs/i18n` source locale via `@nuxt/eslint`, plus startup glossary check | Autofixes via `eslint --fix` | Glossary file or corpus module | [Check a Nuxt app](/integrations/nuxt) |
+| Oxlint | JS, TS, Vue `<script>`, comments, identifiers (no Vue templates or YAML) | Autofixes via `oxlint --fix` | Glossary file only (`.agents/glossary.md` or `settings.glosslint.glossary`) | [Check scripts](/integrations/oxlint) |
+| x18n | Source-locale messages and hard-coded strings, plus translator glossary export | Safe message fixes via `x18n check --fix` | Glossary file or `Corpus` object (`glosslint({ corpus })` and `toX18nGlossary(corpus)` in `x18n.config.ts`) | [Check source messages](/integrations/x18n) |
+| CLI | Markdown, MDX and text docs, plus `doctor`, `test`, `print`, `explain` and `export` | `check --fix`, `check --update-baseline`, `doctor --fix`, `export --merge` | Glossary file or corpus module (`doctor` reads glossary files only) | [Command line](/integrations/cli) |
+| ViteHub Console | Terms with findings, searchable by word or file path | Read-only (writes snapshot report) | Glossary file or corpus module | [Review in Console](/integrations/vitehub) |
 
 ## Typical setups
 
-- **Nuxt.** Add `"glosslint/nuxt"` to `modules` to lint `.ts`, `.vue`, and your source locale through `@nuxt/eslint`, then check docs with the CLI in CI.
-- **Vue without Nuxt.** Spread `glosslint()` from `glosslint/eslint` into your flat config, with a parser for your source locale.
-- **Oxlint.** Add `"glosslint/oxlint"` to `.oxlintrc.json` for JS and TS, and run the CLI on Markdown docs.
-- **x18n.** Wire `glosslint/x18n` and `toX18nGlossary` in `x18n.config.ts` to check source messages and feed translator glossaries.
+| Stack | Setup |
+| --- | --- |
+| Nuxt | Add `"glosslint/nuxt"` to `modules` and run the [CLI](/integrations/cli) on docs in CI. |
+| Vue without Nuxt | Spread `glosslint()` from `glosslint/eslint` into flat config with a source-locale parser. |
+| Oxlint | Add `"glosslint/oxlint"` to `.oxlintrc.json` for JS and TS, and run the [CLI](/integrations/cli) on Markdown docs. |
+| x18n or diglot | Wire `glosslint/x18n` and `toX18nGlossary` in `x18n.config.ts`, or merge YAML via [Share terms](/integrations/export). |
+
+Read [ESLint and Oxlint rules](/integrations/rules) and [Integration options](/integrations/options) for exact details.

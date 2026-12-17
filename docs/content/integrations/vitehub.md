@@ -1,21 +1,25 @@
 ---
-title: ViteHub Console
-description: See which terms need attention, where glosslint found them, and why it suggests a change.
-navigation.order: 7
+title: Review terms in ViteHub Console
+navigation.title: ViteHub Console
+description: Register glosslintConsole in Vite or Nuxt, grant glosslint:read access, protect the snapshot and review findings.
+navigation.order: 6
 icon: i-lucide-book-open-check
 ---
 
-Open **More → Glosslint** in ViteHub Console to read each term and its findings together. In the [bike example](https://github.com/words-with-agents/glosslint/tree/main/examples/basic), search for **rack**. The **Dock** entry explains why `rack` in `docs/guide/riding.md:3:56` should be `dock`. A dock is a powered stand that locks one bike. A rack has no power.
+Open **More → Glosslint** in ViteHub Console to review terms alongside their findings. The plugin writes a report, a static snapshot at `.vitehub/glosslint/operations.mjs`, and serves it through one read operation, `glosslint.list`.
 
-## Add the plugin
+## Before you start
 
-Use a version of ViteHub that supports [component views for plugin sections](https://github.com/vite-hub/vitehub/pull/6927). The adapter needs Node.js 24.15 or later and two optional peers.
+- Use Node.js `24.15` or later and a ViteHub version supporting [component views for plugin sections](https://github.com/vite-hub/vitehub/pull/6927).
+- Install `glosslint` with optional peers `@vite-hub/runtime` (`>=0.12.0`) and `valibot` (`>=1.5.0`):
 
 ```sh
 pnpm add -D glosslint @vite-hub/runtime valibot
 ```
 
-Add the plugin alongside ViteHub in your existing Vite config. Keep your Console access policy in place.
+## Register the plugin
+
+Add the default export `glosslintConsole` from `glosslint/vitehub` next to `vitehub(...)` in `vite.config.ts`, keeping your Console authorization policy.
 
 ```ts [vite.config.ts]
 import glosslintConsole from 'glosslint/vitehub'
@@ -30,7 +34,7 @@ export default defineConfig({
 })
 ```
 
-In a Nuxt app that already uses ViteHub, put the same plugin in `vite.plugins`.
+In a Nuxt app using `vite-hub/nuxt`, pass the same plugin in `vite.plugins`.
 
 ```ts [nuxt.config.ts]
 import glosslintConsole from 'glosslint/vitehub'
@@ -43,26 +47,96 @@ export default defineNuxtConfig({
 })
 ```
 
-Include `glosslint:read` in the sections your [Console authorization callback](https://vitehub.dev/docs/console/access) grants to a reviewer. The grant covers the full report through one operation, `glosslint.list`.
+Grant `glosslint:read` in your [Console authorization callback](https://vitehub.dev/docs/console/access) so reviewers can open the report.
 
-## Open the glossary viewer
+## Verify the report
 
-Installing the plugin in the app is enough. ViteHub bundles `glosslint/console` when you start the dev server or build the app. Console supplies Vue and its theme. The app can use another framework.
+Inspect the `Dock` entry in [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic).
 
-A Console embedded on the same origin opens the [web viewer](/viewer) layout automatically. On a shared Console, open **More → Glosslint** and select **Enable viewers**. Check the project address and confirm only if you trust the people who deploy it. This lets the project's current and future viewers run JavaScript in your signed-in Console. The choice applies to your account and this project in this browser.
+```js [example.mjs]
+import glosslintConsole from "glosslint/vitehub";
+const plugin = glosslintConsole({ root: import.meta.dirname, files: ["docs"] });
+const [entry] = await plugin.vitehub.operations();
+const [operation] = await entry.load();
+const terms = await operation.run();
+console.log(JSON.stringify(terms.find(t => t.id === "Dock"), null, 2));
+```
 
-You can keep reading terms, descriptions and findings without enabling viewers. To return to that layout, choose **Disable viewers**. [How Console loads plugin views](https://vitehub.dev/docs/console/plugin-sections#reuse-a-vue-component)
+```sh
+node example.mjs
+```
 
-## Choose what to check
+```json [Output]
+{
+  "id": "Dock",
+  "term": {
+    "term": "Dock",
+    "forms": {
+      "fr": [
+        "bornes"
+      ]
+    },
+    "translations": {
+      "fr": "borne"
+    },
+    "links": [
+      {
+        "title": "Docks",
+        "url": "https://example.com/docs/docks"
+      }
+    ],
+    "examples": {
+      "good": [
+        "Return the bike to any dock"
+      ]
+    },
+    "avoid": [
+      {
+        "word": "rack",
+        "why": "Racks are unpowered."
+      },
+      "bay"
+    ],
+    "nuance": "A station is a group of docks.",
+    "description": "A powered stand where one bike is locked."
+  },
+  "bad": [
+    [
+      {
+        "text": "Return the bike to any "
+      },
+      {
+        "text": "rack",
+        "fix": "dock"
+      }
+    ]
+  ],
+  "casing": [],
+  "count": 1,
+  "findings": "rack → dock · Suggestion\ndocs/guide/riding.md:3:56"
+}
+```
 
-- `root` is the project folder. It defaults to the current working directory.
-- `files` takes files, folders or glob patterns relative to `root`. Folders include Markdown, MDX and plain text, just like [glosslint check](/integrations/cli#check).
-- The plugin reads `.agents/glossary.md` under `root`. Set `glossary` to another path or `corpus` to a corpus module.
+## Enable viewers and search
 
-## Read the report
+ViteHub bundles `glosslint/console` at startup or build time and supplies Vue and its theme for any framework. Console lists only terms with findings, sorted alphabetically. Under **Findings**, each item lists any suggested replacement, its fix or review label, and its file, line and column.
 
-Console shows terms with findings in alphabetical order. With the viewer installed, you can compare examples, translations and words to avoid on the page. Links open in a new tab.
+An embedded Console on the same origin opens the [viewer](/viewer) automatically. On a shared Console, **Enable viewers** grants viewer permission, letting current and future project viewers run JavaScript in your signed-in Console. Check the project address and trust its deployers first. This applies to your account and project in the current browser. Without viewers, Console shows columns for term, description and findings, and **Disable viewers** restores that layout.
 
-Under **Findings**, you can read the suggested change and the file, line and column. Search matches terms, definitions and file paths. The viewer also searches words to avoid. Each entry shows up to 50 findings in file order and counts the rest. The plugin limits each entry to 256 KiB and can omit long glossary fields. Suggestions need review. Use the CLI to [apply autofixes](/integrations/cli#fixing-findings).
+The viewer displays examples, translations and avoid words when available, opening HTTP and HTTPS links in a new tab. Search matches term names, descriptions, abbreviations, avoid words, translations and findings, including file paths.
 
-The plugin writes the report to `.vitehub/glosslint/operations.mjs` for the server build. Keep `.vitehub/` out of version control and outside any public asset directory. The plugin denies client access to the report through Vite's dev server and requires `server.fs.strict` to stay enabled (the Vite default). The server needs no source files and Console never edits them. Restart the dev server or rebuild after editing your copy or glossary.
+## Protect and refresh the report
+
+Console only reads source files and needs none at runtime. Apply autofixes with [`glosslint check --fix`](/integrations/cli#fixing-findings), review suggestions by hand, and restart the dev server or rebuild after editing. Keep `.vitehub/` out of version control.
+
+| Requirement | Error when violated |
+| --- | --- |
+| Keep the generated report outside Vite's public directory | `glosslint: The generated report must be outside Vite's public directory.` |
+| Keep `server.fs.strict` enabled in development and deny client access to the report | `glosslint: Vite's strict filesystem protection must deny the report.` |
+| Keep each entry within `256 KiB` after trimming fields and findings | `glosslint: The term name exceeds the Console entry size limit.` |
+
+## Next
+
+- [Integration options](/integrations/options#vitehub), plugin options and limits
+- [Command line](/integrations/cli#fixing-findings), apply autofixes
+- [JavaScript API](/guide/api), ViteHub operations and console component

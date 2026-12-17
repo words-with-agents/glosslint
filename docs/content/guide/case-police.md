@@ -1,19 +1,14 @@
 ---
-title: Coming from case-police
-description: Parity between glosslint's tech preset and case-police 2.2.1 across 488 entries, the 7 joined-spelling differences, and moving over.
-navigation.order: 8
+title: case-police spellings
+description: Look up the seven joined spellings allowed by the tech preset and how lowercase and uppercase skips work.
+navigation.order: 7
+navigation.group: Reference
 icon: i-lucide-arrow-right-left
 ---
 
-glosslint builds its `tech` preset from [case-police](https://github.com/antfu/case-police) 2.2.1 (MIT License, see [`NOTICE`](https://github.com/words-with-agents/glosslint/blob/main/NOTICE)) so you can keep the same casing rules alongside your own glossary.
+The `tech` [preset](/guide/presets) is generated from [case-police](https://github.com/antfu/case-police) 2.2.1 (MIT license) with 477 terms and 7 allowed joined spellings. Every term uses `case: "exact"` and `skip: ["lower", "upper"]`, so all-lowercase and all-uppercase words pass.
 
-## Coverage and parity
-
-[`test/presets-data.test.ts`](https://github.com/words-with-agents/glosslint/blob/main/test/presets-data.test.ts) reads all 5 case-police dictionaries (488 entries: 309 `softwares`, 118 `abbreviates`, 30 `brands`, 18 `general`, 13 `products`) and outputs 477 keys plus 7 allowed joined spellings, each with `case: "exact"` and `skip: ["lower", "upper"]`.
-
-[`test/tech-parity.test.ts`](https://github.com/words-with-agents/glosslint/blob/main/test/tech-parity.test.ts) tests all 488 entries in 4 forms (Capitalised, lower, UPPER, canonical: 1,952 cases). 1,945 match case-police verbatim. The 7 differences are joined spellings placed in `allow` alongside their spaced terms (`Antdesign` stays as written, while `Ant design` still becomes `Ant Design`):
-
-| Term in `tech` | Joined spelling in `allow` |
+| Term in `tech` | Allowed joined spelling |
 | --- | --- |
 | `Ant Design` | `AntDesign` |
 | `Ant Design Vue` | `AntDesignVue` |
@@ -23,18 +18,7 @@ glosslint builds its `tech` preset from [case-police](https://github.com/antfu/c
 | `Tailwind CSS` | `TailwindCSS` |
 | `Windi CSS` | `WindiCSS` |
 
-## What glosslint adds
-
-- Your own product terms and [built-in presets](/guide/presets) in [`.agents/glossary.md`](/guide/glossary).
-- Avoid words with reasons, descriptions, and links printed on every finding.
-- [Context casing](/guide/casing) that adapts between labels, headers, and sentences.
-- Checks across [ESLint](/integrations/eslint), [Oxlint](/integrations/oxlint), [x18n](/integrations/x18n), and [the CLI](/integrations/cli).
-
-## Moving over
-
-```sh pm
-pnpm add -D glosslint
-```
+With `tech`, `Antdesign` stays unchanged while `Ant design` becomes `Ant Design`:
 
 ```md [.agents/glossary.md]
 # Glossary
@@ -42,8 +26,22 @@ pnpm add -D glosslint
 Presets: tech
 ```
 
-```sh
-npx glosslint check  # report findings in Markdown and text files (read-only)
+```md [docs/guide.md]
+Use Github, github, GITHUB, Antdesign, and Ant design.
 ```
 
-For code autofixes, add `...glosslint()` in [ESLint](/integrations/eslint) (`eslint --fix`) or `"glosslint/oxlint"` in [Oxlint](/integrations/oxlint) (`oxlint --fix`).
+```sh
+npx glosslint check docs
+```
+
+```txt [Output]
+[GLOSSLINT_CASE] "Github" in docs/guide.md:1:5
+├▶ fix: Change to "GitHub": "Use GitHub, github, GITHUB, Antdesign, and Ant design."
+╰▶ term: GitHub
+
+[GLOSSLINT_CASE] "Ant design" in docs/guide.md:1:44
+├▶ fix: Change to "Ant Design": "Use Github, github, GITHUB, Antdesign, and Ant Design."
+╰▶ term: Ant Design
+
+2 findings in 1 of 1 file.
+```
