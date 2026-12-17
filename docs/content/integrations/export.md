@@ -6,7 +6,7 @@ navigation.order: 7
 icon: i-lucide-languages
 ---
 
-A shared x18n glossary is a YAML list of term entries shared across languages. A diglot glossary is a per-locale YAML `terms:` map of decisions, accepted forms, hints and source patterns. A merge edits the file in place: x18n keeps existing translations, while diglot overwrites `decision` and deletes any unused `target` or `gloss`.
+A shared x18n glossary is a YAML list of term entries shared across languages. A diglot glossary is a per-locale YAML `terms:` map of decisions, accepted forms, hints and source patterns. A merge edits the file in place: x18n keeps existing translations, while diglot overwrites `decision`, `target` and `gloss` and removes unused ones.
 
 ## Before you start
 
@@ -131,7 +131,7 @@ terms:
 In a diglot entry, `accept` lists alternate target-language forms and regex patterns allowed for `translate` decisions. Merging with `--merge <file>` matches by term then source-locale form and keeps the file's `term` spelling. CRLF line endings stay intact, and a second merge changes no bytes.
 
 > [!WARNING]
-> A diglot merge overwrites `decision` and deletes any unused `target` or `gloss`. Run it on tracked files or a copy.
+> A diglot merge overwrites `decision`, `target` and `gloss` and removes unused ones. Run it on tracked files or a copy.
 
 ```yaml [../translations/fr/glossary.yml]
 terms:
@@ -160,7 +160,7 @@ npx glosslint export --diglot fr --merge ../translations/fr/glossary.yml
 
 | Diglot field | Generated value | Merge ownership |
 | --- | --- | --- |
-| `decision`, `target`, `gloss` | `keep`, `keep-gloss` with `gloss`, or `translate` with `target` (none for bare `translate`). | Glosslint overwrites the decision and removes a `target` or `gloss` the new decision no longer uses. Updates print `~ <term>: <changes>` (such as `decision (was keep)`). |
+| `decision`, `target`, `gloss` | `keep`, `keep-gloss` with `gloss`, or `translate` with `target` (none for bare `translate`). | Glosslint overwrites `decision`, `target` and `gloss`, removing a `target` or `gloss` the new decision no longer uses. Updates print `~ <term>: <changes>` (such as `decision (was keep)`). |
 | `accept` | For `translate` only: escaped locale `Forms` (outer backticks stripped) and `` `/pattern/` `` verbatim. | Owned by glosslint. Appends missing patterns and removes none. |
 | `note` | Locale `Hints` item. | Owned by glosslint when a hint exists, otherwise file's note stays. |
 | `match` | Whole-word regex of term, abbreviations, source-locale `Forms` and `Avoid` words, with plurals when ending in a letter or digit. Non-exact terms starting and ending with a letter or digit also add `ed` and `ing` to the term and source-locale `Forms`. Literal spellings go longest first with optional space or hyphen, followed by source-locale `` `/pattern/` `` entries. | File keeps its own `match` or absence. `` kept `match` `` counts only entries with both file and generated `match` defined and different. New terms get generated `match`. |

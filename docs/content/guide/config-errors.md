@@ -9,7 +9,7 @@ icon: i-lucide-shield-alert
 
 A config error is a `GlosslintConfigError` (`Error` subclass constructed with `{ code, why, fix, term? }`) thrown on load. Calls to `defineCorpus`, `fromGlossary`, `fromGlossaries`, ESLint, Oxlint, x18n and Nuxt throw it with readonly `code`, `why`, `fix` and optional `term`. Its `message` is `why`, plus ` (term "<term>")` when `term` is set.
 
-The `CONFIG_ERRORS` object maps error names to `GLOSSLINT_C001`–`C009` and `C011`–`C013`. Codes `GLOSSLINT_C010`, `GLOSSLINT_USAGE` and `GLOSSLINT_ERROR` are CLI-only. Config and usage errors print to stderr as a tree (`[CODE] why`, `fix`, `term` unless quoted in `why`, and `corpus` for module errors when present) and exit `2`. Other runtime errors print one `[GLOSSLINT_ERROR]` line and exit `2`. Lint findings, `doctor` problems, test failures and unmatched `explain` queries exit `1`.
+The `CONFIG_ERRORS` object maps error names to `GLOSSLINT_C001`–`C009` and `C011`–`C013`. Codes `GLOSSLINT_C010`, `GLOSSLINT_USAGE` and `GLOSSLINT_ERROR` are CLI-only. Config and usage errors print to stderr as a tree (`[CODE] why`, `fix`, `term` unless quoted in `why`, and `corpus` for module errors when present) and exit `2`. YAML validation failures during a merge print a `[GLOSSLINT_ERROR]` tree with a fix. Unexpected failures print one `[GLOSSLINT_ERROR]` line. Both exit `2`. Lint findings, `doctor` problems, test failures and unmatched `explain` queries exit `1`.
 
 Run both examples from the [quick start](/guide/installation) project root with `"type": "module"` in `package.json`. The second example reads `.agents/glossary.md`.
 

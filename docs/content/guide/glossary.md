@@ -117,7 +117,7 @@ Keep Prettier and other Markdown formatters off `.agents/glossary.md` because th
 | Rule | Detail |
 | --- | --- |
 | Spacing and bullets | Start with `# Glossary` and a blank line. One field per line, no blank lines between a heading and its fields or between fields, one blank line before each `##` and after the intro. Use `-` bullets (`*`/`+` are fixable `GLOSSLINT_G003`). `Good`, `Bad`, `Links`, `Forms` and `Hints` are always `-` lists. |
-| Wrapping | A text field can span paragraphs. Non-field lines after it join it even starting with `Word:`, while an exact or near-miss field name starts another field. An indented line wraps a list value unless starting with an exact field name. Unindented `Word:` after an inline list (`Allow: text`) is `GLOSSLINT_G004`. Comma-list values wrap inside an open backtick span or `Translations` gloss parenthesis that closes before the next field, or after a trailing comma (where an unindented 3+-letter word one edit from a field name like `Preset:` is `GLOSSLINT_G004`, while `ja: ドック` still wraps). |
+| Wrapping | Text fields can span paragraphs. `Word:` continues text within a paragraph but starts an unknown field after a blank line. Exact and near-miss field names start fields even after bullets. Indented lines, including near-misses, wrap inline lists unless they name a field exactly. Unindented `Word:` after an inline list (`Allow: text`) is `GLOSSLINT_G004`. Comma-list values wrap inside an open backtick span or `Translations` gloss parenthesis that closes before the next field, or after a trailing comma (where an unindented 3+-letter word one edit from a field name like `Preset:` is `GLOSSLINT_G004`, while `ja: ドック` still wraps). |
 
 ## A glossary per folder
 
