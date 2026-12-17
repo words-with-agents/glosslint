@@ -1,52 +1,92 @@
 ---
-title: Installation
-description: Install glosslint, write a starter glossary file, validate it with doctor, and run your first check.
+title: Check your first file
+description: Install glosslint, write a two-file glossary project, validate it with doctor and confirm your first edit.
 navigation.order: 2
 icon: i-lucide-download
 ---
+
+Set up a fresh two-file project, flag a forbidden word and verify your fix in four steps. Or paste this prompt into a coding agent:
+
+```text [Prompt]
+Follow https://glosslint.wordswithagents.com/guide/installation to install glosslint, add a Dock term that flags rack, validate and check the file, update it to dock and verify the clean run.
+```
+
+## Before you start
+
+- Node 22.18 or later with `npm`, `npx` and your package manager in a clean project folder holding an empty `package.json` (`{}`).
+
+::steps
+### 1. Install glosslint
 
 ```sh pm
 pnpm add -D glosslint
 ```
 
-Requires Node 22.18 or later.
+Create the `.agents` and `docs` folders if they do not exist yet.
 
-## First setup
+### 2. Write two files
 
-::steps
-### Write `.agents/glossary.md`
+Define `Dock` with an avoid word, a word your glossary forbids in favor of a preferred term. Keep `docs/ride.md` as the only file in `docs`.
 
 ```md [.agents/glossary.md]
 # Glossary
-
-Allow: roof rack
 
 ## Dock
 What: A powered stand where one bike is locked.
 Avoid:
 - rack: Racks are unpowered.
-Good:
-- Return the bike to any dock
-Bad:
-- Return the bike to any rack
-
-## eBike
 ```
 
-`eBike` defaults to `Case: exact` because of its inner capital. See [The glossary file](/guide/glossary) for every field.
+```md [docs/ride.md]
+Return the bike to any rack.
+```
 
-### Validate with `doctor`
+### 3. Validate and check
+
+Validate `.agents/glossary.md` and check `docs`. The first command exits `0` and the second exits `1`. Neither edits the file.
 
 ```sh
-npx glosslint doctor        # check format, values, and Good/Bad examples
-npx glosslint doctor --fix  # rewrite layout and field names
+npx glosslint doctor
 ```
 
-### Check your docs
+```txt [Output]
+No problems in .agents/glossary.md.
+```
 
 ```sh
 npx glosslint check docs
 ```
 
-Reads `.md`, `.mdx`, and `.txt` files while skipping `node_modules`, `.git`, `.agents/glossary.md`, frontmatter, and code. Exits `0` when clean, `1` on findings, and `2` on errors.
+```txt [Output]
+[GLOSSLINT_AVOID] "rack" in docs/ride.md:1:24
+├▶ why: Racks are unpowered.
+├▶ fix: Use "dock": "Return the bike to any dock."
+╰▶ term: Dock, a powered stand where one bike is locked.
+
+1 finding in 1 of 1 file.
+```
+
+An avoid word creates a suggestion, a proposed replacement that you confirm yourself. Even `check --fix` leaves suggestions unchanged.
+
+### 4. Edit and verify
+
+Replace `rack` with `dock` in `docs/ride.md`, then rerun the check. It now exits `0`.
+
+```md [docs/ride.md]
+Return the bike to any dock.
+```
+
+```sh
+npx glosslint check docs
+```
+
+```txt [Output]
+No findings in 1 file.
+```
 ::
+
+## Next
+
+- [The glossary file](/guide/glossary), add casing rules, examples, links and translation fields
+- [Check edits with a coding agent](/guide/agents), wire a project script into `AGENTS.md`
+- [Command line](/integrations/cli), explore check flags, autofix and baselines

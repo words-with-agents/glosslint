@@ -1,22 +1,24 @@
 ---
-title: Findings format
-description: "Reference for glosslint findings: the JSON and tree output, every field, the three codes, and fix kinds."
-navigation.order: 10
+title: Findings and fixes
+description: "Reference for glosslint findings: JSON and tree reports, character offsets, finding codes and fix kinds."
+navigation.order: 11
 navigation.group: Reference
 icon: i-lucide-list-checks
 ---
 
-Every finding reports a location, matched text, replacement, and term context.
+A finding names the finding code, matched text, message and term. Its `why`, `term.description`, `term.nuance`, `fix` and `see` fields are optional. An unsafe edit can omit `fix` while keeping the other fields.
 
-## JSON output
+## CLI report
 
-`glosslint check --format json` prints `{ findings, summary }`. With `--fix`, `summary` also has `fixed`, the number of fixes written, and `findings` lists what is left. See [CLI](/integrations/cli) for flags and exit codes.
+A CLI report (`CliReport`) is the `{ findings, summary }` object printed by `glosslint check --format json`. `summary` counts `files`, `findings` and each code. With `--fix`, `summary.fixed` counts edits written and `findings` lists what remains.
+
+Without `--format json`, `glosslint check` prints a tree starting with `[CODE] "text" in file:line:column`, a `term` branch, optional `why`, `fix` and `see` branches, and a summary line. In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint check docs/guide/riding.md --format json
 ```
 
-```json
+```json [Output]
 {
   "findings": [
     {
@@ -70,52 +72,42 @@ npx glosslint check docs/guide/riding.md --format json
 }
 ```
 
-## Tree format
-
-Without `--format json`, `glosslint check` prints each finding as a tree, followed by a summary line:
-
-```txt
-[GLOSSLINT_AVOID] "rack" in docs/guide/riding.md:3:56
-├▶ why: Racks are unpowered.
-├▶ fix: Use "dock": "Unlock a bike at any station, then return it to a free dock when you finish."
-├▶ term: Dock, a powered stand where one bike is locked.
-╰▶ see: https://example.com/docs/docks
-```
-
 ## Fields
+
+`CliFinding` adds file positions, `fix.result` (a replacement preview with whitespace collapsed and trimmed) and `TermSummary` (`Pick<Term, "term" | "description" | "nuance">`) to a matcher `Finding`.
 
 | Field | Meaning |
 | --- | --- |
-| `code` | `GLOSSLINT_TERM`, `GLOSSLINT_AVOID`, or `GLOSSLINT_CASE`. |
-| `file`, `line`, `column` | 1-based start position in the file. |
-| `start`, `end` | Character offsets in the file. |
+| `code` | Finding code (`FindingCode`). |
+| `file`, `line`, `column` | Relative path and 1-based start position. |
+| `start`, `end` | Character offsets (0-based start and exclusive end) in the file. |
 | `text` | Matched text as written. |
-| `message` | One-line diagnostic printed by [ESLint](/integrations/eslint) and [Oxlint](/integrations/oxlint). |
-| `why` | Avoid reason, else `Why`, else `How`. Omitted when none exist. |
-| `fix` | `{ kind, replace, result }`. Omitted when an in-place fix isn't safe, such as across a line break. |
-| `term` | `{ term, description, nuance }` summary. |
-| `see` | First URL from `Links`. |
+| `message` | One-line diagnostic printed by ESLint and Oxlint. |
+| `why` | Optional entry reason (from an avoid entry or one matching a split spelling), then term `Why` for avoid findings, then `How` when available. |
+| `fix` | Optional `{ kind, replace, result }`. Omitted when unsafe in place, such as across a line break. |
+| `term` | `TermSummary` (`{ term, description?, nuance? }`). |
+| `see` | Optional first URL from `Links`. |
 
-## Codes
+## Finding codes
 
-In [ESLint](/integrations/eslint) and [Oxlint](/integrations/oxlint), the finding code is also the rule's `messageId`.
+A finding code identifies the mismatch and doubles as the ESLint and Oxlint `messageId`.
 
 | Code | Reported when |
 | --- | --- |
-| `GLOSSLINT_TERM` | Wrong word splits or hyphens, an avoid word sharing a term's key, or a mis-split identifier. |
-| `GLOSSLINT_AVOID` | Text contains an avoid word. |
-| `GLOSSLINT_CASE` | Wrong capitalization for a term's casing rule or text kind. |
+| `GLOSSLINT_TERM` | Wrong splits or hyphens, an avoid word sharing a term key, or a split identifier. |
+| `GLOSSLINT_AVOID` | Text holds an avoid word. |
+| `GLOSSLINT_CASE` | Wrong capitals for `exact`, `context` or an abbreviation. |
 
-[`glosslint/only-in`](/integrations/eslint#glosslintonly-in) reports with the `messageId` `GLOSSLINT_ONLY_IN`. It runs in ESLint and Oxlint only, so `glosslint check` never prints it.
+[`glosslint/only-in`](/integrations/rules#glosslintonly-in) reports `GLOSSLINT_ONLY_IN` in ESLint and Oxlint only, never in `glosslint check`.
 
 ## Fix kinds
 
-- `autofix`. Safe spelling or casing fix. [ESLint](/integrations/eslint), [Oxlint](/integrations/oxlint), and [x18n](/integrations/x18n) downgrade it to a suggestion when a `context` term's kind was guessed from text shape. See [Casing rules](/guide/casing).
-- `suggestion`. Replacement for an avoid word that a person needs to confirm.
-- `rename`. New identifier name, never applied automatically because it touches callers.
+A fix kind (`FixKind` on `Fix`, `{ kind, replace }`) states whether a runner may apply the change.
 
-`glosslint check` never modifies files; it only reports fixes for you or a [coding agent](/guide/agents) to apply.
+| Kind | Meaning |
+| --- | --- |
+| `autofix` | Safe spelling or casing fix (`e-bike` to `eBike`). For a `context` term on a guessed text kind, ESLint and Oxlint offer a suggestion, x18n drops `safe` so `--fix` skips it, and CLI `--fix` skips it (CLI `--fix` also requires a differing literal match in source). |
+| `suggestion` | Avoid-word replacement for review (`rack` to `dock`). Reason and meaning are optional. |
+| `rename` | Identifier change (`daypassTotal`), including avoid words when `identifierAvoid` is enabled. Update callers manually. |
 
-## Findings in JavaScript
-
-`createMatcher(corpus).check(text, kind)` returns `Finding[]`, which drops `file`, `line`, `column`, and `fix.result` and attaches the full `Term` object. Pass them to `formatFindings` or `toJson` to format them; see [JavaScript API](/guide/api).
+`createMatcher(corpus).check(text, kind)` returns `Finding[]`, omitting `file`, `line`, `column` and `fix.result` while attaching the full `Term`. Format findings with [JavaScript API](/guide/api) or automate edits with [Command line](/integrations/cli#fixing-findings).

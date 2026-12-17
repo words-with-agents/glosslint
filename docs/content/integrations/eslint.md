@@ -1,20 +1,23 @@
 ---
-title: ESLint integration
+title: Check code and locales with ESLint
 navigation.title: ESLint
-description: Lint JavaScript, TypeScript, Vue templates, YAML and JSON locales, comments, and identifiers against your glossary with ESLint flat config.
+description: Configure glosslint/eslint in ESLint flat config to check JavaScript, TypeScript, Vue templates, YAML and JSON locales.
 navigation.order: 2
 icon: i-simple-icons-eslint
 ---
 
-`glosslint/eslint` checks JavaScript, TypeScript, Vue templates, YAML and JSON locale files, comments, and declared identifiers. It requires ESLint 9.15 or later and reads [`.agents/glossary.md`](/guide/glossary) by default.
+`glosslint/eslint` checks JavaScript, TypeScript, Vue templates, YAML and JSON locale files, comments and declared identifiers. For Nuxt apps using `@nuxt/eslint` and `@nuxtjs/i18n`, see [Check a Nuxt app](/integrations/nuxt).
 
-For Nuxt projects using `@nuxt/eslint` and `vue-i18n`, see [Nuxt and vue-i18n](/integrations/nuxt).
+## Before you start
 
-## Setup
+- In a fresh project with Node.js 22.18+, install `glosslint`, ESLint `>=9.15.0`, the parsers your files use and a peer-compatible `typescript` version. For this example: `pnpm add -D glosslint eslint typescript-eslint typescript vue-eslint-parser yaml-eslint-parser`.
+- Create `.agents/glossary.md` by following [Check your first file](/guide/installation).
 
-Spread `glosslint()` into your flat config after the parsers your project uses:
+## Add glosslint to flat config
 
-```ts [eslint.config.ts]
+`glosslint/eslint` sets no parser of its own. Supply `typescript-eslint`, `vue-eslint-parser`, `yaml-eslint-parser` or `jsonc-eslint-parser` for the files you lint. Plain JavaScript needs no extra parser.
+
+```js [eslint.config.mjs]
 import glosslint from "glosslint/eslint";
 import tseslint from "typescript-eslint";
 import vueParser from "vue-eslint-parser";
@@ -31,160 +34,71 @@ export default [
 ];
 ```
 
-glosslint sets no parser of its own. Supply `typescript-eslint` for `.ts`, `vue-eslint-parser` for `.vue`, `yaml-eslint-parser` for YAML locales, and `jsonc-eslint-parser` for JSON locales. Scope locale files to your source locale. Plain JavaScript needs no extra parser. In a Nuxt app, the [`glosslint/nuxt` module](/integrations/nuxt) adds the parsers for your source locale files for you.
-
-Pass `glossary` to read another path, or `corpus` to pass a [`defineCorpus`](/guide/corpus) object instead. Passing both throws `GLOSSLINT_C012`.
-
-```ts [eslint.config.ts]
-import { defineCorpus, fromGlossary } from "glosslint";
-import glosslint from "glosslint/eslint";
-
-const corpus = defineCorpus({ extends: [fromGlossary()], wholeLabel: true });
-
-export default [
-  // ...parsers
-  ...glosslint({ corpus, files: ["src/**/*.{ts,vue}", "locales/en.yml"] }),
-];
-```
-
 > [!NOTE]
-> ESLint needs `jiti` or `--flag unstable_native_nodejs_ts_config` to load `eslint.config.ts`. An `eslint.config.mjs` with the same contents needs neither on Node 22.18+.
+> For `eslint.config.ts`, install `jiti` 2.2 or later, or pass `--flag unstable_native_nodejs_ts_config` on ESLint versions that support native Node.js TypeScript loading.
 
-## Options
+Pass `glossary` to read another glossary file, or `corpus` for a [`defineCorpus`](/guide/corpus) object. Override a rule's severity or turn it off in a config object after the spread, such as `{ rules: { "glosslint/identifier": "off" } }`.
 
-All options on `glosslint(options?)` are optional.
+## Check code and locales
 
-### `glossary`
-
-Default: `".agents/glossary.md"`.
-
-Path resolved from `process.cwd()`, or a `URL`, to your glossary file, read once when the config builds. Cannot be combined with `corpus`.
-
-### `corpus`
-
-Default: none.
-
-A `Corpus` object from [`defineCorpus`](/guide/corpus) to use instead of reading a glossary file. Cannot be combined with `glossary`.
-
-### `files`
-
-Default: every file.
-
-Glob patterns limiting which files the rules run on.
-
-### `ignores`
-
-Default: none.
-
-Glob patterns for files the rules skip, such as translated locale files, which follow the glossary of another language.
-
-### `ignoreCallees`
-
-Default: `["endsWith", "startsWith", "includes", "querySelector*"]`.
-
-Functions whose first argument is never checked. A trailing `*` matches a prefix, and passing a list replaces the default. `t`, `$t`, `te`, and `tm` are always skipped.
-
-### `identifierAvoid`
-
-Default: `false`.
-
-Reports avoid words inside declared names too. Off by default because renaming an identifier touches every caller.
-
-### `kindOf`
-
-Default: none.
-
-Decides a string's kind before glosslint's built-in classifier runs. See [Casing rules](/guide/casing).
-
-To change rule severities or disable a rule, add a config object after the spread:
-
-```ts [eslint.config.ts]
-export default [
-  // ...parsers
-  ...glosslint({ files: ["src/**/*.{ts,vue}", "locales/en.yml"] }),
-  { rules: { "glosslint/identifier": "off" } },
-];
-```
-
-## Rules
-
-| Rule                   | Severity | Reports                                       | Fix                                                          |
-| ---------------------- | -------- | --------------------------------------------- | ------------------------------------------------------------ |
-| `glosslint/term`       | error    | `GLOSSLINT_TERM`, `GLOSSLINT_CASE` in strings | autofix, or a suggestion where the text's shape set its kind |
-| `glosslint/avoid`      | error    | `GLOSSLINT_AVOID` in strings                  | suggestion                                                   |
-| `glosslint/comment`    | error    | all three codes in comments                   | autofix for spelling and casing, suggestion for avoid words  |
-| `glosslint/identifier` | warn     | how a declared name splits into words         | none, the message names the rename                           |
-| `glosslint/only-in`    | error    | `GLOSSLINT_ONLY_IN` in strings                | none, the message names the files that hold the term         |
-
-### `glosslint/term` and `glosslint/avoid`
-
-Both rules check JS/TS string and template literals, Vue template text and static attributes, and YAML or JSON string values. `glosslint/term` autofixes spelling and casing, falling back to a suggestion when a `context` term's kind was guessed from text shape, while `glosslint/avoid` always offers an editor suggestion. See [Casing rules](/guide/casing) and [What glosslint doesn't check](/guide/ignored-text) for skipped code strings, Vue attributes, and blanked spans.
-
-### `glosslint/comment`
-
-Checks line, block, and Vue HTML comments for spellings, avoid words, and `exact` or abbreviated casing, ignoring `context` casing and tool directives like `eslint-disable`. Spelling and casing findings autofix; avoid words offer a suggestion.
-
-### `glosslint/identifier`
-
-Checks how declared variable, function, parameter, class, and property names split multi-word non-`exact` terms, keeping camel, snake, kebab, or `SCREAMING_SNAKE` style. It skips shorthand destructuring, never autofixes, and checks avoid words only when `identifierAvoid` is `true`.
-
-### `glosslint/only-in`
-
-Reports a string that is the whole term in a file its [`Only in`](/guide/glossary#only-in) field does not list. It uses the same string positions as `glosslint/term`, but also checks code-shaped spellings of terms written with spaces or hyphens, such as `low-battery` for `Low Battery`. It skips text fragments of interpolated template literals and Vue text nodes with other content in the same element, except decorative siblings: `<svg aria-hidden="true">` and `<img alt="">`. It does nothing for a glossary with no `Only in` field.
-
-```text
-"Low Battery" is only written in "app/components/BatteryBadge.vue" or "i18n/locales". Render `BatteryBadge`.
-```
-
-Relative filenames resolve from ESLint's working directory. Symlinks to listed files and folders count. Paths are printed relative to the working directory when possible. A file with no path on disk, such as text piped to `eslint --stdin`, is not checked.
-
-## Message format
-
-Each diagnostic is one line combining the headline, the avoid or term reason, `Term: description`, the nuance, and `See <url>` when those fields exist. Its ESLint `messageId` is the finding code, listed in [Findings](/guide/findings).
-
-## Worked example
-
-With the `eslint.config.ts` above and the bike-share `.agents/glossary.md`, these three files:
+Copy [`examples/basic/.agents/glossary.md`](https://github.com/words-with-agents/glosslint/blob/main/examples/basic/.agents/glossary.md) to `.agents/glossary.md` in place of the quick start glossary, keep `eslint.config.mjs`, and add these three files:
 
 ```yaml [locales/en.yml]
-# locales/en.yml
 station:
   title: Buy a day pass
   description: Check-out starts when the dock lets go.
 ```
 
 ```vue [src/StationCard.vue]
-<!-- src/StationCard.vue -->
 <template>
   <button title="Buy a Day pass">Find a hub near you</button>
 </template>
 ```
 
 ```ts [src/rides.ts]
-// src/rides.ts
 // Free the rack when the ride ends.
 export const endRide = () => "Return your e-bike to any dock.";
 export const daypassTotal = 2;
 ```
 
-produce this output from `eslint .`:
+Run ESLint across the project:
 
-```txt
-locales/en.yml
+```sh
+npx eslint .
+```
+
+In `locales/en.yml`:
+
+```text
   2:16  error  "day pass" is written "Day Pass" in labels  glosslint/term
   3:16  error  "Check-out" is spelled "Checkout"           glosslint/term
+```
 
-src/StationCard.vue
+In `src/StationCard.vue`:
+
+```text
   2:24  error  "Day pass" is written "Day Pass" in labels                                                                                                               glosslint/term
   2:41  error  Use "station" instead of "hub". Riders confuse it with the depot. Station: A group of docks on one street corner. See https://example.com/docs/stations  glosslint/avoid
+```
 
-src/rides.ts
+In `src/rides.ts`:
+
+```text
   1:13  error    Use "dock" instead of "rack". Racks are unpowered. Dock: A powered stand where one bike is locked. A station is a group of docks. See https://example.com/docs/docks  glosslint/comment
   2:43  error    "e-bike" is spelled "eBike"                                                                                                                                           glosslint/term
   3:14  warning  Rename "daypass" to "dayPass": the term is "Day Pass"                                                                                                                 glosslint/identifier
-
-✖ 7 problems (6 errors, 1 warning)
-  4 errors and 0 warnings potentially fixable with the `--fix` option.
 ```
 
-Running `eslint --fix` applies the four autofixable `glosslint/term` findings: it rewrites `locales/en.yml` to `title: Buy a Day Pass` and `description: Checkout starts when the dock lets go.`, fixes `"Day pass"` in `src/StationCard.vue` and `"e-bike"` in `src/rides.ts`, and leaves `"hub"` and `"rack"` as suggestions for a person alongside the `daypassTotal` rename warning.
+## Apply safe fixes
+
+```sh
+npx eslint . --fix
+```
+
+Running `eslint --fix` applies the four `glosslint/term` autofixes across `locales/en.yml`, `src/StationCard.vue` and `src/rides.ts`. It leaves `hub`, `rack` and the `daypassTotal` rename warning for a person.
+
+## Next
+
+- [ESLint and Oxlint rules](/integrations/rules), every rule ID, message format and fix behavior
+- [Integration options](/integrations/options#eslint), `glossary`, `corpus`, `files`, `ignores`, `ignoreCallees`, `identifierAvoid` and `kindOf`
+- [Check a Nuxt app](/integrations/nuxt), automatic source-locale parser setup with `@nuxt/eslint`

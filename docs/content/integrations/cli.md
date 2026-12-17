@@ -1,66 +1,57 @@
 ---
 title: Command line
-description: Run the glosslint CLI to check Markdown docs, lint and repair your glossary with doctor, test examples, print corpora, and explain words.
-navigation.order: 5
+navigation.title: CLI
+description: Reference for all six glosslint CLI commands, flags, color rules, exit codes, autofix limits and baseline snapshots.
+navigation.order: 10
+navigation.group: Reference
 icon: i-lucide-terminal
 ---
 
-Use the glosslint CLI to check Markdown and text files, validate and repair `.agents/glossary.md` with `doctor`, test term examples in CI, print a merged corpus, and look up terms from the terminal.
+The CLI is not under package `exports`. Run it from the shell as `npx glosslint` or `pnpm exec glosslint`. Pass `--help` for commands and options or `--version` for the package version.
 
-## Corpus and flags
-
-`check`, `test`, `print`, `explain`, and `export` read `.agents/glossary.md` in the current folder. `--glossary <path>` reads another glossary file, and `--corpus <module>` imports a module whose default export is a [`defineCorpus`](/guide/corpus) corpus:
-
-```sh
-npx glosslint check docs --corpus ./glossary.ts
-```
-
-`--corpus` also takes a package specifier. It resolves from the current folder's `node_modules`, then from glosslint's own install, so the bundled presets work without a module of your own:
-
-```sh
-npx glosslint check docs --corpus glosslint/presets/tech
-```
-
-Passing both `--corpus` and `--glossary` exits `2` with `GLOSSLINT_USAGE`. A missing glossary file or module exits `2` with `GLOSSLINT_C009`.
-
-`glosslint doctor` reads only the glossary file (`.agents/glossary.md` or `--glossary <path>`), never a corpus module. For text output, `check`, `test`, and `doctor` accept `--color` and `--no-color` to override automatic detection. Without either flag, a non-empty `NO_COLOR` disables color even if `FORCE_COLOR` is set. Otherwise, `FORCE_COLOR=0` or `FORCE_COLOR=false` disables color, and any other set value enables it. If neither environment variable decides, color is enabled only when stdout is a terminal and `TERM` is not `dumb`. JSON output is never colored.
-
-| Command | What it does |
+| Command | Summary |
 | --- | --- |
-| `glosslint [check] [...paths] [--fix] [--baseline [file]] [--update-baseline [file]]` | Check Markdown, MDX, and text files, and write the autofixes into them with `--fix`. `--update-baseline` records the findings and `--baseline` reports only new ones. `check` is the default command. |
-| `glosslint doctor [--glossary <path>] [--fix]` | Check `.agents/glossary.md` for format, value, and example problems, and rewrite fixable ones with `--fix`. |
-| `glosslint test` | Check every term's good and bad examples across the loaded corpus. |
-| `glosslint print [--format md\|json]` | Print the corpus as a Markdown glossary or as JSON. |
-| `glosslint explain <query>` | Show what the corpus says about a word or phrase. |
-| `glosslint export [--merge <file>] [--note full\|short]` | Print the corpus as an x18n glossary in YAML, or merge it into one. |
-| `glosslint export --diglot <locale> [--merge <file>]` | Print one locale's diglot glossary in YAML, or merge it into one. |
+| `glosslint [check] [...paths]` | Default command. Checks Markdown, MDX and text files, writes autofixes with `--fix`, and manages baselines. |
+| `glosslint doctor` | Checks `.agents/glossary.md` format, values, `Good`/`Bad` examples and `Only in` paths, and rewrites fixable layout issues with `--fix`. |
+| `glosslint test` | Runs every term's `Good` and `Bad` examples against the whole loaded corpus, including presets and `--corpus` additions. |
+| `glosslint print` | Prints the loaded corpus as Markdown (`--format md`) or JSON (`--format json`). |
+| `glosslint explain <query>` | Looks up a term by name, abbreviation, form, avoid word, misspelling or mention. |
+| `glosslint export` | Prints an x18n or per-locale diglot glossary as YAML, or merges it into a file with `--merge`. |
 
-> [!NOTE]
-> `glosslint check --fix` fixes docs, `glosslint doctor --fix` repairs `.agents/glossary.md`, and [ESLint](/integrations/eslint) or [Oxlint](/integrations/oxlint) autofix code.
-
-## Exit codes
+| Common input or setting | Rule |
+| --- | --- |
+| `--glossary <path>` | Reads another glossary file instead of `.agents/glossary.md` in the current folder (all six commands). |
+| `--corpus <module>` | Imports a default-exported [`Corpus`](/guide/corpus) on `check`, `test`, `print`, `explain` and `export` (never `doctor`). Resolves a relative path from cwd, then a package from cwd, then from glosslint's install (such as `glosslint/presets/tech`). |
+| Mutual exclusion | On the five commands accepting `--corpus`, combining it with `--glossary` exits `2` with `GLOSSLINT_USAGE` (`--corpus and --glossary both name the corpus.`). |
+| Color (`check`, `test`, `doctor`) | `--color` and `--no-color` override auto detection. Otherwise any nonempty `NO_COLOR` disables color even if `FORCE_COLOR` is set. Otherwise `FORCE_COLOR=0` or `false` disables and any other value enables. Else color runs only on a terminal when `TERM` is not `dumb`. JSON stdout never has color codes. |
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | No findings, no `doctor` problems left, every `test` example passes, or `explain` found a term. |
-| `1` | `check` found something (with `--fix`, something it could not fix), `doctor` has problems remaining, a `test` example failed, or `explain` found no term. |
-| `2` | The glossary or corpus module is missing or invalid, or the command line is wrong. The error goes to stderr. |
-
-See [Config and glossary errors](/guide/config-errors) for every error code.
+| `0` | Clean `check`, `--update-baseline` write, clean `doctor`, passing or empty `test`, matched `explain`, `print` or `export`. |
+| `1` | `check` findings (or findings left after `--fix`), remaining `doctor` problems, failing `test` example, or unmatched `explain`. |
+| `2` | Configuration, glossary-loading or usage error on stderr (invalid flags, bad `--format`, missing `explain` query or invalid baseline). |
 
 ## check
 
-`check` is the default command. It reads files, folders, and glob patterns. With no path, it reads the current folder.
+Without write flags (`--fix` or `--update-baseline`), `glosslint check` is read-only. Passing no path checks the current folder.
 
-When given a folder, `check` reads `.md`, `.mdx`, and `.txt` files while skipping `node_modules` and `.git`. The glossary file loaded directly (`.agents/glossary.md` or `--glossary <path>`) is always skipped, even if you name it, check its parent folder or reach it through a symlink or hard link. Pass `--ext md,mdx` to change which extensions it reads in folders. Pass `--format json` to print machine-readable output; see [Findings](/guide/findings) for the JSON schema.
+| Flag or input | Behavior |
+| --- | --- |
+| `[...paths]` | Mix of files, folders and globs. Missing literal path triggers `"<path>" does not exist.` Deduplicates absolute paths and sorts by display path. |
+| Folder walk and `--ext <list>` | Folder walks select `.md`, `.mdx` and `.txt`. Both folder walks and globs skip `node_modules` and `.git`. `--ext md,mdx` filters folders only (explicit files and globs bypass it), trims whitespace, strips one leading dot and errors with `--ext is empty.` if none remain. Explicit `.markdown` files parse as Markdown though folder walks omit them by default. |
+| Glossary exclusion | Directly loaded glossaries are skipped even by explicit path, symlink or hard link. `--corpus` excludes no glossary by name. |
+| `--format <text\|json>` | Default `text`. Invalid values trigger `Use --format text or --format json.` ([Findings and fixes](/guide/findings)). |
+| `--fix` | Writes eligible autofixes in up to ten passes ([Fixing findings](#fixing-findings)). |
+| `--baseline [file]` | Suppresses findings recorded in `.agents/glossary-baseline.json` or `<file>`. |
+| `--update-baseline [file]` | Replaces the full snapshot at `.agents/glossary-baseline.json` or `<file>` and exits `0`. |
 
-In Markdown files, `check` skips frontmatter, fenced and inline code, HTML comments and tags, link targets, and reference definitions. In MDX files, it also skips `import` and `export` lines. It reads headings as labels, each table cell on its own with the first row as headers, and paragraphs and list items as sentences. In `.md` and `.markdown` files, it skips Comark (MDC) component markup like `::note` and `#title`, starts a new paragraph on the first line inside a component, and still checks component and slot text plus text props, reading `title` as a label. A `<!-- glosslint-ignore -->` comment skips the next line with text, or its own line when text sits beside it.
+Run the next command in [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic), where `Allow:` permits `check out our` and `roof rack`, fenced code is skipped, `tech` supplies `Apple Pay` and `inclusive` supplies `staffed` for `Manned`.
 
 ```sh
 npx glosslint check docs/guide
 ```
 
-```txt
+```txt [Output]
 [GLOSSLINT_CASE] "day pass" in docs/guide/passes.md:1:12
 ├▶ fix: Change to "Day Pass": "# Buying a Day Pass"
 ╰▶ term: Day Pass
@@ -91,130 +82,122 @@ npx glosslint check docs/guide
 6 findings in 2 of 2 files.
 ```
 
-The heading "Buying a day pass" is a label, so Day Pass takes Title Case there. In the next line it sits inside a sentence, so it takes lowercase. "Check out our" and "roof rack" are in `Allow:`, and the CLI never reads the code block. Apple Pay comes from `Presets: tech` and "Manned" from `inclusive`.
+In `passes.md`, `day pass` in the heading becomes `Day Pass`, and `Day Pass` in the sentence becomes `day pass`.
 
 ### Fixing findings
 
-Pass `--fix` to write every finding with one replacement into its file: a different spelling (`GLOSSLINT_TERM`) or wrong capitals (`GLOSSLINT_CASE`). An avoid word (`GLOSSLINT_AVOID`) needs a person to pick the wording, so it stays a finding. `--fix` never touches what `check` skips, such as code, frontmatter, or a line after `<!-- glosslint-ignore -->`. It applies fixes until none is left, so a second run changes nothing.
+The `--fix` flag writes only non-overlapping literal matches marked `autofix` whose replacement differs from the match. It skips guessed `context` changes, avoid-word suggestions, skipped code, frontmatter and ignored lines. Fixing repeats for up to ten passes until no edits remain, so pathological inputs may still change on a second run.
+
+When edits are written, text output prints remaining findings, the fix count and changed files out of checked files, exiting `1` only if findings remain. For this separate example, use the two files from [Introduction](/guide) in a fresh project:
 
 ```sh
-npx glosslint check docs --corpus glosslint/presets/tech --fix
+npx glosslint check docs --fix
 ```
 
-It prints the findings left as trees, then how many it fixed, and exits `1` only if findings are left:
-
-```txt
-Fixed 2 findings in 1 of 270 files.
+```txt [Output]
+Fixed 1 finding in 1 of 1 file.
 ```
 
-With `--format json`, the summary also has `fixed`, the number of fixes written.
+### Baselines
 
-## Adopt a large docs tree
+A baseline is a JSON snapshot of existing findings that reports only new matches. A suppression hides a recorded file, code and text up to its stored count. A stale occurrence is a stored count that no longer appears in checked files.
 
-Pass `--update-baseline` to write the current findings to `.agents/glossary-baseline.json` and exit `0`, or give another file: `--update-baseline docs/.baseline.json`. Then pass `--baseline` (same default, or a file) to report only findings the baseline lacks:
+In a separate project, use the `Dock` glossary and original `docs/ride.md` from [step 2 of the quick start](/guide/installation). Add `docs/help.txt` containing `Use a dock here.` Run both commands from that project's root:
 
 ```sh
 npx glosslint check docs --update-baseline
+```
+
+```txt [Output]
+Wrote 1 finding in 1 entry to .agents/glossary-baseline.json.
+```
+
+```json [.agents/glossary-baseline.json]
+{
+  "version": 1,
+  "entries": [
+    {
+      "file": "docs/ride.md",
+      "code": "GLOSSLINT_AVOID",
+      "text": "rack",
+      "count": 1
+    }
+  ]
+}
+```
+
+```sh
 npx glosslint check docs --baseline
 ```
 
-An entry is a file path relative to the current folder (with `/`), a rule code, the matched text and a count, so edits elsewhere in a file do not break it. A finding past the count is new and fails the run. The report counts suppressed findings and findings that no longer occur in the files checked. To shrink the baseline after a partial check, rerun with the full original paths and `--update-baseline` for the same file. An update replaces the entire snapshot, so updating from a partial check drops suppressions for files outside that check. With `--format json`, the summary has `baseline: { suppressed, stale }`.
+```txt [Output]
+No findings in 2 files.
+Baseline: 1 finding suppressed, 0 no longer occur.
+```
 
-Write the baseline to a new file or replace a valid baseline. The destination cannot be a checked input or the glossary or corpus file. If the baseline is invalid, move it aside before regenerating it.
+| Baseline rule | Details |
+| --- | --- |
+| Snapshot format | `version: 1` with unique entries grouped by relative `/`-separated `file`, `code` and `text` with positive safe integer `count`. Moving lines preserves suppression, while extra occurrences report in file order. |
+| Reports | Text counts suppressed and stale occurrences in checked files only. `--baseline --format json` adds `summary.baseline: { suppressed, stale }`. |
+| Updating | `--update-baseline` replaces the full snapshot, so pass all original paths to retain suppressions outside a partial check. |
+| Safety checks | Destination must be new or a valid regular baseline file (`"<path>" is not a valid baseline.` or `The baseline "<path>" is not a regular file.`). It cannot alias a checked input including symlink or hard-link aliases (`The baseline "<path>" is a checked input.`), or the glossary, corpus or any `glossary.md` (`The baseline "<path>" would overwrite the glossary or corpus.`). Missing `--baseline` triggers `The baseline "<path>" does not exist.` Move an invalid baseline aside and regenerate with all original paths. |
+| Flag order | Invalid or missing baselines stop before `--fix` writes files. `--update-baseline` overrides `--baseline`. `--fix --update-baseline` snapshots findings left after fixing. `--update-baseline --format json` prints the full JSON report while writing the snapshot. `--fix --baseline` fixes before suppressing remaining findings. |
 
 ## doctor
 
-`doctor` lints `.agents/glossary.md` (or `--glossary <path>`) against the [glossary file format](/guide/glossary) (`GLOSSLINT_G001` to `GLOSSLINT_G008`) and tests every term's `Good` and `Bad` examples against the file's own corpus (`GLOSSLINT_G009`). It reports missing `Only in` paths as `GLOSSLINT_C013`, including after `--fix` repairs layout. Pass `--format json` to print `{ problems, summary }`.
+See [Glossary and configuration errors](/guide/config-errors#glossary-problem-codes) for every `G001`–`G009` and `C013` code.
 
-On a clean file such as `examples/basic/.agents/glossary.md`, `doctor` exits `0`:
+| Option or rule | Behavior |
+| --- | --- |
+| `--fix` | Rewrites fixable title, field-name and layout problems (`G001`–`G003`) when no blocking problem exists. Repeating `--fix` on a canonical file changes no bytes. Missing `Only in` paths still report `GLOSSLINT_C013`. |
+| `--format <text\|json>` | Default `text` prints code, path, line, reason, fix and term (when not quoted in reason), or `No problems in .agents/glossary.md.` when clean. `json` prints `{ problems, summary }` after fixes, adding `file` to each problem and `file`, `problems`, `fixable` and `fixed` in `summary`. Invalid values trigger `Use --format text or --format json.` |
+
+In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint doctor
 ```
 
-```txt
+```txt [Output]
 No problems in .agents/glossary.md.
 ```
 
-When the file has problems, `doctor` prints each one with its code, file and line number, term (when inside one), and fix, then exits `1`:
-
-```txt
-[GLOSSLINT_G001] .agents/glossary.md:1: The title is "Words", not "Glossary".
-╰▶ fix: Retitle it "# Glossary".
-
-[GLOSSLINT_G002] .agents/glossary.md:4: "what" is written "What".
-├▶ term: Dock
-╰▶ fix: Rename it to "What".
-
-[GLOSSLINT_G008] .agents/glossary.md:5: "station" is an avoid word of "Dock" and a term of its own.
-╰▶ fix: Remove it from the Avoid list of "Dock", or remove the term "station".
-
-[GLOSSLINT_G004] .agents/glossary.md:6: "Note" is not a field.
-├▶ term: Dock
-╰▶ fix: Use "What", "How", "Why", "Avoid", "Only in", "Good", "Bad", "Links", "Case", "Casing", "Translations", "Forms" or "Hints", or reword the line so it does not start with "Note:".
-
-[GLOSSLINT_G006] .agents/glossary.md:7: Case is "loud".
-├▶ term: Dock
-╰▶ fix: Use "exact", "spelling" or "context".
-
-[GLOSSLINT_G003] .agents/glossary.md:11: A blank line before this line.
-╰▶ fix: Remove it: a term's heading and its fields go on consecutive lines.
-
-[GLOSSLINT_G005] .agents/glossary.md:14: "station" is written twice: "Station" is the same term.
-╰▶ fix: Merge the two sections into one.
-
-[GLOSSLINT_G007] .agents/glossary.md:16: The parentheses in "## Day Pass (day ticket)" hold more than abbreviations.
-├▶ term: Day Pass
-╰▶ fix: Keep only abbreviations in parentheses, such as `## Day Pass (DP)`, and move the rest to `How`.
-
-8 problems in .agents/glossary.md.
-```
-
-Pass `--fix` to rewrite fixable problems (`GLOSSLINT_G001` to `GLOSSLINT_G003`) into canonical form while keeping term order, introduction prose, and field text. If any problem from `GLOSSLINT_G004` to `GLOSSLINT_G008` is present, `--fix` leaves the file untouched so it never drops text and exits `1`. Running `doctor --fix` a second time on a clean file changes no byte.
-
-See [Config and glossary errors](/guide/config-errors#glossary-problem-codes) for every `GLOSSLINT_G00x` code.
-
 ## test
 
-`test` checks every term's `Good` and `Bad` examples across the loaded corpus, including presets and any `defineCorpus` additions. Every `Good` string must pass with no findings for that term, and every `Bad` string must give a finding for that term. Run it in CI and after editing your glossary or corpus module.
+| Outcome | Behavior |
+| --- | --- |
+| Examples present | Counts only terms with examples. A failure names the input, explains what the matcher found or missed and suggests a fix, exiting `1`. |
+| No examples | Prints `No term has examples.` and exits `0`. |
+
+> [!WARNING]
+> Piping to `tail` or `sed` replaces `$?` with the last command's exit status unless `pipefail` is set, hiding a non-zero `glosslint` exit.
+
+In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint test | tail -n 3
 ```
 
-```txt
+```txt [Output]
 ✓ Dock                    1 good, 1 bad
 
 38 terms, 0 failing.
 ```
 
-A failing term shows why it failed and what to change:
-
-```txt
-✗ Dock  good example "Return the bike to a dock bay" was flagged:
-        "bay" is an avoid word for Dock.
-        └ narrow the avoid word or move the example
-        bad example "Return the bike to a station" was not flagged.
-        └ add the wording to "avoid" or fix the example
-
-1 term, 1 failing.
-```
-
 ## print
 
-`print` writes the loaded corpus as a Markdown summary (one section per term that says more than its spelling and one "Spelling" line for the rest), or as JSON with `--format json` (`{ terms, allow }`).
+| Flag | Behavior |
+| --- | --- |
+| `--format md` (default) | Prints Markdown with `Only in` paths relative to the current folder and any reason. |
+| `--format json` | Prints `{ terms, allow }` keeping absolute `onlyIn` paths. Unsupported formats trigger `Use --format md or --format json.` |
 
-`print` and `explain` show each `Only in` path relative to the current folder with its reason. `print --format json` keeps the absolute paths from the corpus.
-
-Projects that keep their terms in `.agents/glossary.md` do not need `print` for coding agents, because agents read `.agents/glossary.md` directly. `print` is useful when you build your corpus in TypeScript and pass it with `--corpus`, or when you want a JSON export.
+In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
-npx glosslint print
+npx glosslint print | sed -n '/^## Dock$/,/^$/p'
 ```
 
-The Dock section of `print`'s Markdown output:
-
-```txt
+```txt [Output]
 ## Dock
 A powered stand where one bike is locked.
 - A station is a group of docks.
@@ -225,64 +208,38 @@ A powered stand where one bike is locked.
 
 ## explain
 
-`explain` finds the term a word or phrase belongs to. The query may be the term itself, an abbreviation, a form, an avoid word, a misspelling, or a mention.
+| Case | Behavior |
+| --- | --- |
+| `<query>` | Required (omitting exits `2`). Matches term, abbreviation, `forms`, avoid word, misspelling or mention, showing `Only in` relative to cwd. |
+| Exits | `0` on a match, or `1` with `No term in the corpus matches "<query>".` |
 
-```sh
-npx glosslint explain rack
-```
-
-```txt
-Dock
-  "rack" is an avoid word for Dock. Racks are unpowered.
-  A powered stand where one bike is locked.
-  A station is a group of docks.
-  Avoid: rack (racks are unpowered), bay.
-  Good: "Return the bike to any dock". Bad: "Return the bike to any rack".
-  See: Docks https://example.com/docs/docks
-  Related: Station
-```
+In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint explain e-bike
 ```
 
-```txt
+```txt [Output]
 eBike
   "e-bike" is spelled "eBike".
   Always written "eBike".
 ```
 
-A word the corpus does not know prints `No term in the corpus matches "scooter".` and exits `1`.
+```sh
+npx glosslint explain scooter
+```
+
+```txt [Output]
+No term in the corpus matches "scooter".
+```
 
 ## export
 
-`export` prints the corpus's own terms as an [x18n glossary](/integrations/x18n#exporting-your-corpus-to-x18ns-glossary) in YAML, leaving out those its `Presets` add: `term`, `note`, `translations` and `forms` from the glossary's [`Translations` and `Forms`](/guide/glossary#translations-and-forms), and `doNotTranslate`. `--note short` writes the term's `What` alone as the note, instead of `What` and `How`.
+Prints YAML unless given `--merge <file>`. See [Share terms with translators](/integrations/export#x18n) and [diglot](/integrations/export#diglot).
 
-```sh
-npx glosslint export --note short > glossary.yml
-```
-
-`--merge <file>` merges the corpus into an existing x18n glossary YAML and writes it in place. It matches entries by term or source-locale form, keeps their translations, comments and order, adds new terms at the end, and prints one line per change: `+` for an added term, `~` for an entry that got fields, and `!` for a translation it kept over the glossary's.
-
-```sh
-npx glosslint export --note short --merge ../translations/glossary.yml
-```
-
-```txt
-../translations/glossary.yml: 3 terms merged, 2 added, 1 updated, 0 unchanged.
-+ Server route
-+ NuxtApp
-~ prerendering (Prerender): note, forms
-```
-
-`--diglot <locale>` exports that locale's [diglot glossary](/integrations/x18n#exporting-a-locale-to-diglot) instead, a `terms:` map with each term's decision, `accept` patterns, hint and a generated `match`, for the terms that have an item for the locale in `Translations`. With `--merge`, it writes into the locale's file in place, keeps the file's `match` and `caseSensitive` (or their absence), other keys and comments, and prints the same `+` and `~` lines after a summary that also counts the entries whose own `match` it kept:
-
-```sh
-npx glosslint export --diglot fr --merge ../translations/fr/glossary.yml
-```
-
-```txt
-../translations/fr/glossary.yml: 2 terms merged, 1 added, 1 updated, 0 unchanged, 1 kept `match`.
-+ Week Pass
-~ dock: note, decision (was keep), target, accept
-```
+| Flag | Default | Behavior |
+| --- | --- | --- |
+| `--merge <file>` | none | Updates an existing x18n or diglot YAML file in place. |
+| `--note <full\|short>` | `full` | Outside `--diglot`, sets `note` to `What` and `How` (`full`) or `What` without `How` (`short`), keeping any `keep (gloss)` notes. Invalid values trigger `--note is "<value>".` recommending `full` or `short`. |
+| `--source-locale <locale>` | `en` | Locale whose `forms` match entries during `--merge` and feed diglot `match` patterns. |
+| `--diglot <locale>` | none | Exports one locale's diglot `terms:` map, bypassing `--note` and using the locale's `Hints` item. |

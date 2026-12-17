@@ -8,7 +8,7 @@ seo.title: glosslint · Lint your product vocabulary
 ::glosslint-hero
 # Lint your product's words
 
-Keep your terms in `.agents/glossary.md` and check code, source-locale messages, and docs against it.
+A glossary is a Markdown file that defines each product term, a preferred word or phrase. Keep it at `.agents/glossary.md` to check code, source-locale messages and Markdown docs.
 
 #agents
 ```text
@@ -24,33 +24,7 @@ pnpm add -D glosslint
 ```
 ::
 
-## One glossary, four runners
-
-Every runner reads [`.agents/glossary.md`](/guide/glossary) by default, with optional `tech` and `inclusive` [presets](/guide/presets).
-
-::card-group
-:::card{title="ESLint" icon="i-simple-icons-eslint" to="/integrations/eslint"}
-JS, TS, Vue, and YAML locales
-:::
-
-:::card{title="Oxlint" icon="i-simple-icons-oxc" to="/integrations/oxlint"}
-JS, TS, and Vue script blocks
-:::
-
-:::card{title="x18n" icon="i-lucide-languages" to="/integrations/x18n"}
-Source messages and translator glossary export
-:::
-
-:::card{title="CLI" icon="i-lucide-terminal" to="/integrations/cli"}
-Markdown docs, doctor, test, and explain
-:::
-::
-
-In a Nuxt app, add [`glosslint/nuxt`](/integrations/nuxt) to `modules`. It sets up ESLint for your Vue files, TypeScript and the `@nuxtjs/i18n` source locale, and checks the glossary when Nuxt starts.
-
-## What a check catches
-
-Every [finding](/guide/findings) carries the reason, the term's meaning, and a typed fix for people and [agents](/guide/agents).
+Run a two-file check in [Check your first file](/guide/installation), or choose a runner in [Integrations](/integrations).
 
 ::code-group
 ```md [.agents/glossary.md]
@@ -66,7 +40,3 @@ Avoid:
 + hint: Return your eBike to any dock.
 ```
 ::
-
-- `autofix` applies spelling and casing fixes like `e-bike` to `eBike`.
-- `suggestion` flags avoid words like `rack` to `dock` with the reason and meaning.
-- `rename` flags split identifier names like `daypassTotal` without auto-editing callers.

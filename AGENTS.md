@@ -11,7 +11,7 @@ glosslint lints a product's vocabulary against one Markdown file, `.agents/gloss
 - Adapters share the matcher and `kindOf`. ESLint sets no parser (the Nuxt module adds one for the source locale's JSON and YAML files only), and Oxlint cannot read Vue templates or YAML (see `SPEC.md`), so do not add either to the Oxlint adapter.
 - x18n checks the source locale only. Glossary entries and translation decisions leave through `toX18nGlossary` and `export --diglot`.
 - The `tech` preset is generated from case-police's dictionaries. Never hand-edit `src/presets/tech-data.ts`.
-- `docs/` is a separate Nuxt app with its own style. The root lint and format skip it.
+- `docs/` is a separate Nuxt app with its own style. The root lint and format skip it. Read `docs/STRUCTURE.md` before editing the docs. Keep each page within its budget and link to the page that owns a definition.
 
 ## Easy to break
 

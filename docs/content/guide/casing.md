@@ -1,21 +1,77 @@
 ---
-title: Casing rules
-description: Pick exact, spelling, or context casing per term, see how glosslint tells labels from sentences, and set case styles per kind of text.
+title: Casing and text kinds
+description: Choose spelling, exact or context casing per term, see how glosslint classifies text kinds and configure styles.
 navigation.order: 5
+navigation.group: Concepts
 icon: i-lucide-case-sensitive
 ---
 
-Use the default `spelling` mode for most terms, `exact` for names that keep one form, and `context` when capitals change between labels and sentences. Set `Case:` per term in [`.agents/glossary.md`](/guide/glossary), and `Casing:` to style `context` terms in labels, headers, and sentences, at the top for the whole glossary or under one term. `wholeLabel` lives in [`defineCorpus`](/guide/corpus).
+Set `Case:` per term in `.agents/glossary.md` to control capitalization. Use `Casing:` at glossary or term level for text-kind styles, and `wholeLabel` in [`defineCorpus`](/guide/corpus) to style whole labels or headers.
+
+```md [.agents/glossary.md]
+# Glossary
+
+Casing: header upper
+
+## Day Pass (DP)
+Case: context
+```
+
+```js [example.mjs]
+import { fromGlossary, createMatcher } from "glosslint";
+const matcher = createMatcher(fromGlossary());
+console.log(JSON.stringify(["label", "header", "sentence"].map(kind => matcher.check("Day pass", kind).map(f => f.fix.replace)), null, 2));
+```
+
+```sh
+node example.mjs
+```
+
+```json [Output]
+[
+  [
+    "Day Pass"
+  ],
+  [
+    "DAY PASS"
+  ],
+  []
+]
+```
 
 ## Case modes
 
-| Mode | Pick this when | Example |
+| Mode | Rule | Example |
 | --- | --- | --- |
-| `spelling` | Default. Only word splits and hyphens matter. Capitals stay as written. | `"Check-out"` → `"Checkout"`, `"check-out"` → `"checkout"` |
-| `exact` | One form must appear everywhere. | `"E-bike"` and `"Ebike"` → `"eBike"` |
-| `context` | Capitals depend on where the text is: Title Case in labels, lowercase in sentences. | `"Buy a day pass"` → `"Buy a Day Pass"` on a button; `"Buy a day pass at the kiosk."` in a sentence |
+| `spelling` | Default. Checks splits and hyphens while keeping capitals. | `"Check-out"` → `"Checkout"`, `"check-out"` → `"checkout"` |
+| `exact` | One form everywhere. | `"E-bike"`, `"Ebike"` → `"eBike"` |
+| `context` | Capitals follow the text kind. | `"Buy a day pass"` → `"Buy a Day Pass"` on a button, lowercase in a sentence |
 
-Every term matches its plurals. Outside `exact`, it also matches its `ed` and `ing` forms, and a term ending in `ing` matches its stem: under `Prerendering`, `"pre-rendered"` → `"prerendered"` and `"pre-renders"` → `"prerenders"`. glosslint checks only the spelling of an `ed` or `ing` form, so `"Another Day Passed"` in a label is not a `Day Pass`. It doesn't read doubled consonants, as in `"shipped"`.
+In `.agents/glossary.md`, a name with a capital right after a letter (`eBike`, `SOS`) infers `exact` when it has no term-level `Case:` or `Casing:`. Other names default to `spelling`. Term-level `Casing:` without `Case:`, or `casing` without `case` on a term in `defineCorpus`, implies `context`.
+
+Every term matches `s` or `es` plurals. Outside `exact`, terms match `ed` and `ing` forms, and an `ing` term matches its stem (`Prerendering` fixes `"pre-rendered"` to `"prerendered"` and `"pre-renders"` to `"prerenders"`). Only spelling is checked on `ed` and `ing` forms, never casing, so `"Another Day Passed"` in a label passes. Doubled consonants like `"shipped"` are not read.
+
+A one-word `exact` name like `NuxtApp` skips spaced words (`"a Nuxt app"` passes, `"Nuxt-app"` fails). One-letter words still count, so `"E Bike"` becomes `"eBike"`. List spaced forms under `Avoid:` to flag them, as `tech` does with `web assembly` for `WebAssembly`.
+
+An abbreviation is a short form in heading parentheses like `DP` for `Day Pass`. Abbreviations always check as `exact`, except all-lowercase forms pass (`"dp"` passes, `"Dp"` fails).
+
+## How glosslint picks a text kind
+
+A text kind classifies where a string sits so `context` terms apply the right capitals. Name matching, sentence openers and Title Case assume English source text.
+
+| Text kind | Placement rules |
+| --- | --- |
+| `header` | Column or section header. Whole key words include `header`, `column`, `col` or `th` (`headerName`), max 7 words, no closing `.`, `!` or `?`. Also Vue `<template #header>`. Markdown rows starting with `\|` after indentation split into cells, and the row directly above the delimiter is a `header`. |
+| `label` | Short UI name. Whole key words include `label`, `title`, `subtitle`, `button`, `tab`, `heading`, `subheading` or `h1`–`h6`, or the last word is `name`, max 7 words, no closing stop. Also Vue `<h2>` and Markdown headings. |
+| `sentence` | Body prose. Whole key words include `description`, `tooltip`, `text`, `message`, `intro`, `outro`, `hint`, `explanation`, `body` or `help`, or string ends in `.`, `!` or `?`. A trailing sentence word takes priority over header and label keys (`headerTooltip` is a sentence). Also Markdown paragraphs and list items. |
+
+In `.md` and `.markdown`, body text starts a new paragraph after Comark markup. A Comark `title` prop ending in `.`, `!` or `?` is a sentence. Longer titles without a closing stop fall back to shape.
+
+A guessed kind comes from text shape when shown text (template text, YAML values or long props) has no decisive name. Without a closing stop, shown text is a label when in Title Case or up to four words without a sentence opener (`"There is"`, `"This"`, `"Are you"`). Otherwise it is a sentence. Comments and unplaced strings skip `context` checks.
+
+For a `context` term's autofix on a guessed text kind, ESLint and Oxlint offer a suggestion, x18n drops `safe`, and CLI `--fix` skips it. In JSON, `fix.kind` still reads `"autofix"`. CLI `--fix` also requires a differing literal match ([Command line](/integrations/cli#fixing-findings)).
+
+Run this `--fix` example in a fresh project with only these two files:
 
 ```md [.agents/glossary.md]
 # Glossary
@@ -30,31 +86,71 @@ Case: exact
 Case: context
 ```
 
-An `exact` name written as one word, like `NuxtApp`, doesn't match the same words with spaces between them: "a Nuxt app" passes, while "Nuxt-app" is reported. A one-letter word still counts as part of the name, so "E Bike" → "eBike". To report a spaced form too, list it under the term's `Avoid:`, as the `tech` preset does with `web assembly` for `WebAssembly`.
+```md [docs/props.md]
+::card{title="Buy a day pass"}
+::
 
-Omit `Case:` when you want `spelling`. In `.agents/glossary.md`, names with a capital after the first letter (`eBike`, `SOS`) pick `exact` without a `Case:` line. A term's `Casing:` without `Case:` makes it `context`, as `casing` without `case` does in `defineCorpus`. glosslint always checks abbreviations like `DP` as `exact`, except all-lowercase forms pass: `"dp"` passes, `"Dp"` is reported.
+::card{title="Buy a Day Pass!"}
+::
 
-## How context picks text kind
+::card{description="Buy a Day Pass!"}
+::
 
-- **Headers.** Names containing `header`, `column`, `col`, or `th` (like AG Grid's `headerName`), max 7 words, no closing `.`, `!`, or `?`.
-- **Labels.** Names such as `label`, `title`, `button`, `tab`, `heading`, or ending in `name`, max 7 words, no closing `.`, `!`, or `?`.
-- **Sentences.** Names such as `description`, `tooltip`, `text`, `message`, `hint`, or `help`, or ending in `.`, `!`, or `?`. A name that ends in one of these words is a sentence even when an earlier word places it, so `headerTooltip` is a sentence.
-- **Vue templates (ESLint).** Element decides: `<template #header>` is a header, `<h2>` is a label.
-- **Markdown (CLI).** Headings are labels, table first rows are headers, paragraphs and list items are sentences.
-- **Shape fallback.** Template text and YAML values whose name doesn't place them, with 4 or fewer words and no closing stop count as labels unless they open like a sentence (`"There is"`, `"This"`, `"Are you"`). Longer strings count as labels only if already in Title Case. Shape-guessed fixes for `context` terms are suggestions, not autofixes.
-- **Other strings.** Comments and unmatched strings skip `context` checks.
+::card{label="Day pass"}
+::
 
-Name matching, sentence openers, and Title Case rules assume English source text.
+::card{title="Buy a Day Pass for your ride tomorrow"}
+::
+```
+
+```sh
+npx glosslint check docs --fix --format json
+```
+
+```json [Output]
+{
+  "findings": [
+    {
+      "code": "GLOSSLINT_CASE",
+      "file": "docs/props.md",
+      "line": 13,
+      "column": 21,
+      "start": 162,
+      "end": 170,
+      "text": "Day Pass",
+      "message": "\"Day Pass\" is written \"day pass\" in sentences.",
+      "fix": {
+        "kind": "autofix",
+        "replace": "day pass",
+        "result": "::card{title=\"Buy a day pass for your ride tomorrow\"}"
+      },
+      "term": {
+        "term": "Day Pass"
+      }
+    }
+  ],
+  "summary": {
+    "files": 1,
+    "findings": 1,
+    "fixed": 4,
+    "GLOSSLINT_TERM": 0,
+    "GLOSSLINT_AVOID": 0,
+    "GLOSSLINT_CASE": 1
+  }
+}
+```
 
 ### Overriding with `kindOf`
+
+In [ESLint](/integrations/eslint) and [x18n](/integrations/x18n), `kindOf({ text, name, file, shown })` runs first. Return any [`TextKind`](/guide/api#exported-types) (such as `"label"`, `"header"`, `"sentence"` or `"unknown"`) to bypass guessing, or `undefined` to defer. Because the kind is not guessed, `context`-term autofixes stay automatic on fixable sites while suggestions stay manual. [Oxlint](/integrations/oxlint) lacks this option.
 
 ```ts
 kindOf: ({ name, file }) => (file?.includes("/charts/") && name === "text" ? "label" : undefined),
 ```
 
-Available in [ESLint](/integrations/eslint) and [x18n](/integrations/x18n), not [Oxlint](/integrations/oxlint). Runs first with `{ text, name, file, shown }` and returns `"label"`, `"header"`, `"sentence"`, or `undefined`. Its fixes are autofixes.
+## Case styles and `wholeLabel`
 
-## Case styles
+A style defines how a `context` term is capitalized in one text kind.
 
 | Style | `Day Pass` becomes |
 | --- | --- |
@@ -64,37 +160,9 @@ Available in [ESLint](/integrations/eslint) and [x18n](/integrations/x18n), not 
 | `upper` | `DAY PASS` |
 | `as-written` | As written in the corpus |
 
-Headers inherit the label style unless set. Words with an inner capital like `eBike` keep it in every style except `upper`.
+Headers inherit the label style unless set. Words with an inner capital like `eBike` keep it except in `upper`. In any kind styled `upper`, all-caps forms pass for `exact` terms and abbreviations (`EBIKE`, `DP`). Per-term `Casing:` takes `<kind> <style>` pairs and overrides the glossary. Under glossary `Casing: header upper`, `## Ride history` with `Casing: label as-written` stays as written in labels, lowercase in sentences and `"RIDE HISTORY"` in headers.
 
-```md [.agents/glossary.md]
-# Glossary
-
-Casing: header upper
-
-## Day Pass (DP)
-Case: context
-```
-
-`{ headerName: "Day pass" }` fixes to `DAY PASS`, while `"Buy a day pass"` on a button becomes `"Buy a Day Pass"`. In `upper` headers, all-caps forms pass for `exact` terms and abbreviations too (`EBIKE`, `DP`).
-
-## Per-term styles
-
-A term's own `Casing:` wins over the glossary's for that term. It takes the same `<kind> <style>` pairs:
-
-```md [.agents/glossary.md]
-# Glossary
-
-Casing: header upper
-
-## Ride history
-Casing: label as-written
-```
-
-"Ride history" stays as written in labels, takes lowercase in sentences, and "RIDE HISTORY" in headers, from the glossary's `header upper`. In `defineCorpus`, the same term is `{ term: "Ride history", casing: { label: "as-written" } }`.
-
-## `wholeLabel`
-
-`wholeLabel` has no glossary field. Set it in a [`defineCorpus`](/guide/corpus) corpus:
+By default, only the term is checked (`"Day pass price"` → `"Day Pass price"`). Setting `wholeLabel: true` in [`defineCorpus`](/guide/corpus) (no glossary field) checks every word of a `title` or `upper` label or header holding a `context` term in one fix (`"Day Pass Price"`). In `title` style, small words (`"a"`, `"of"`) stay lowercase unless first or after a dash or colon. Text in parentheses keeps its case.
 
 ```ts
 import { defineCorpus, fromGlossary } from "glosslint";
@@ -102,4 +170,8 @@ import { defineCorpus, fromGlossary } from "glosslint";
 const corpus = defineCorpus({ extends: [fromGlossary()], wholeLabel: true });
 ```
 
-By default only the term is checked (`"Day pass price"` becomes `"Day Pass price"`). With `wholeLabel: true`, every word of a `title` or `upper` label or header holding a `context` term is checked in one fix (`"Day Pass Price"`). In `title` style, small words like `"a"` and `"of"` stay lowercase unless first or after a dash or colon, and text in parentheses keeps its case.
+## Related
+
+- [The glossary file](/guide/glossary), `Case` and `Casing` syntax
+- [Corpus and term fields](/guide/corpus), `wholeLabel` and `casing` in code
+- [Integration options](/integrations/options), `kindOf` in ESLint and x18n
