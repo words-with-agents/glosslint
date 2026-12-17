@@ -13,7 +13,7 @@
 
 glosslint checks your product's vocabulary against one Markdown file, `.agents/glossary.md`. People and coding agents read that file directly, while ESLint, Oxlint, x18n and the CLI enforce it on code, source-locale messages and docs. Translated messages aren't checked: `toX18nGlossary` hands the terms, with any `translations` and `forms`, to x18n's glossary for translators, and `glosslint export --diglot <locale>` writes a locale's decisions, accepted forms and hints into its diglot glossary. Every finding carries the reason and meaning alongside the fix.
 
-[Docs](https://glosslint.wordswithagents.com) · [Installation](https://glosslint.wordswithagents.com/guide/installation) · [The glossary file](https://glosslint.wordswithagents.com/guide/glossary) · [ESLint](https://glosslint.wordswithagents.com/integrations/eslint) · [Oxlint](https://glosslint.wordswithagents.com/integrations/oxlint) · [x18n](https://glosslint.wordswithagents.com/integrations/x18n) · [CLI](https://glosslint.wordswithagents.com/integrations/cli) · [For agents](https://glosslint.wordswithagents.com/guide/agents)
+[Docs](https://glosslint.wordswithagents.com) · [Installation](https://glosslint.wordswithagents.com/guide/installation) · [CLI](https://glosslint.wordswithagents.com/integrations/cli)
 
 ## The glossary
 
