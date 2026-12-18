@@ -79,7 +79,8 @@ function maskMarkdownParts(
       )
         fence = undefined;
       lines[index] = blank(line);
-    } else if (marker) {
+    } else if (marker && !(marker[0] === "`" && match[4]!.includes("`"))) {
+      // A backtick fence's info string has no backtick: "```a```" is a code span.
       fence = { marker, depth };
       lines[index] = blank(line);
     } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
