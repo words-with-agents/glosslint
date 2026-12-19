@@ -10,6 +10,11 @@ import { bike, bikeTerms } from "../core/bike.ts";
 import { bikeDir, glossaryDir, run } from "./run.ts";
 
 describe("glosslint check", () => {
+  it("does not open a fence on a code span at the start of a line", () => {
+    const text = "```a``` is inline.\n\nBad term here.\n";
+    expect(maskMarkdown(text)).toContain("Bad term here.");
+  });
+
   it("prints the findings as a tree with a summary, and exits 1", async () => {
     const { code, stdout, stderr } = await run([]);
     expect(stderr).toBe("");
