@@ -11,7 +11,7 @@ function blank(text: string): string {
 const FRONTMATTER = /^(?:---|\+\+\+)\r?\n[\s\S]*?\r?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\r?\n|$)/;
 // A fence may sit in a list item or a blockquote: `- ```ts`, `> ~~~`.
 const QUOTE_PREFIX = /^(?:[ \t]*>)*[ \t]*/;
-const CONTAINER_PREFIX = /^(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*/;
+const CONTAINER_MARKER = /^(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)/;
 const FENCE = /^(`{3,}|~{3,})([^\n]*)$/;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** `<!-- glosslint-ignore -->`, with an optional reason after a space or colon. */
@@ -25,6 +25,7 @@ const TAG = /<\/?[A-Za-z][^<>]*>/g;
 const LINE_PREFIX =
   /^( {0,3}(?:>[ \t]?)*)(#{1,6}(?=[ \t]|\r?$)|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))?([ \t]+\[[ xX]\](?=[ \t]))?/;
 const HEADING = /^ {0,3}#{1,6}(?:[ \t]|\r?$)/;
+const THEMATIC_BREAK = /^([*_-])(?:[ \t]*\1){2,}[ \t]*\r?$/;
 const LIST_ITEM = /^ {0,3}(?:>[ \t]?)*(?:[-*+]|\d{1,9}[.)])[ \t]/;
 
 /**
@@ -146,15 +147,28 @@ function maskMarkdownParts(
     const quote = QUOTE_PREFIX.exec(line)![0];
     const rest = line.slice(quote.length);
     const levels = block ? quoteLevels(quote) : [];
-    const prefix = CONTAINER_PREFIX.exec(rest)![0];
-    const content = rest.slice(prefix.length);
+    // A thematic break takes precedence over list markers, even inside another list.
+    let content = rest;
+    let lastMarker: string | undefined;
+    while (content) {
+      const item = CONTAINER_MARKER.exec(content)?.[0];
+      if (!item) break;
+      // Only scan a run of identical markers once.
+      if (item[0] !== lastMarker && THEMATIC_BREAK.test(content)) break;
+      lastMarker = item[0];
+      content = content.slice(item.length);
+    }
+    const prefix = rest.slice(0, rest.length - content.length);
     const match = FENCE.exec(content);
     const marker = match?.[1];
+    // A backtick fence's info string has no backtick: "```a```" is a code span.
+    const opensFence = marker && !(marker[0] === "`" && match[2]!.includes("`"));
+    const boundary = HEADING.test(content) || THEMATIC_BREAK.test(content);
     const container = !!prefix || quote.includes(">");
     const previous = block;
     const underline = block?.kind === "paragraph" && /^(?:-+|=+)\s*$/.test(rest);
     // A paragraph can continue without repeating the surrounding quote and list markers.
-    const prose = !container && !marker && !underline && !HEADING.test(line) && rest.trim();
+    const prose = !container && !opensFence && !underline && !boundary && rest.trim();
     if (block && !(block.kind === "paragraph" && prose)) {
       const next = continueBlock(block, levels, !rest.trim());
       if (next === "lazy") continue;
@@ -174,23 +188,22 @@ function maskMarkdownParts(
       )
         block = { kind: "closed", indents: block.indents };
       lines[index] = blank(line);
-    } else if (marker && !(marker[0] === "`" && match[2]!.includes("`"))) {
-      // A backtick fence's info string has no backtick: "```a```" is a code span.
+    } else if (opensFence) {
       // A list marker can introduce more quotes, as in "- > ~~~".
       block = openBlock(quote + prefix, block, marker);
       lines[index] = blank(line);
     } else if (underline && block && block === previous && levels.length === block.indents.length) {
       // A setext underline ends the paragraph without starting another list item.
       block = { kind: "closed", indents: block.indents };
-    } else if (block && HEADING.test(line)) {
+    } else if (block && !container && boundary) {
       block = { kind: "closed", indents: block.indents };
     } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
       lines[index] = blank(line);
-    } else if (container || (!block && prose)) {
+    } else if (container || (!block && (prose || boundary))) {
       // Track top-level paragraphs too, so indentation cannot interrupt their prose.
       block = openBlock(quote + prefix, block);
       if (block.kind === "indented") lines[index] = blank(line);
-      else if (!content.trim()) block = { kind: "closed", indents: block.indents };
+      else if (boundary || !content.trim()) block = { kind: "closed", indents: block.indents };
     }
   }
   const ignored = ignoredLines(lines);
