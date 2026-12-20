@@ -10,7 +10,7 @@ function blank(text: string): string {
 
 const FRONTMATTER = /^(?:---|\+\+\+)\r?\n[\s\S]*?\r?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\r?\n|$)/;
 // A fence may sit in a list item or a blockquote: `- ```ts`, `> ~~~`.
-const QUOTE_PREFIX = /^(?:[ \t]*>)+/;
+const QUOTE_PREFIX = /^(?:[ \t]*>)*[ \t]*/;
 const FENCE = /^([ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*)(`{3,}|~{3,})([^\n]*)$/;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** `<!-- glosslint-ignore -->`, with an optional reason after a space or colon. */
@@ -59,14 +59,14 @@ function ignoredLines(lines: readonly string[]): Set<number> {
 // Markdown tabs advance to four-column stops. The optional space after ">"
 // belongs to the quote marker, not to a nested list's indentation.
 function quoteLevels(prefix: string): string[] {
-  if (!prefix) return [];
+  if (!prefix) return [""];
   let extra = 0;
   const expanded = prefix.replace(/\t/g, (_, offset: number) => {
     const width = 4 - ((offset + extra) % 4);
     extra += width - 1;
     return " ".repeat(width);
   });
-  return expanded.split(/> ?/).slice(0, -1);
+  return expanded.split(/> ?/);
 }
 
 /** {@link maskMarkdown}, plus the Comark text props it blanked, which are checked on their own. */
@@ -78,12 +78,19 @@ function maskMarkdownParts(
   const lines = out.split("\n");
   let fence: { marker: string; indents: number[] } | undefined;
   for (const [index, line] of lines.entries()) {
-    const quote = QUOTE_PREFIX.exec(line)?.[0] ?? "";
-    const levels = quoteLevels(quote);
+    const quote = QUOTE_PREFIX.exec(line)![0];
+    const rest = line.slice(quote.length);
+    const levels = fence ? quoteLevels(quote) : [];
     // Leaving any enclosing list or quote ends the fence, even without a closing marker.
-    if (fence?.indents.some((indent, level) => (levels[level]?.length ?? -1) < indent))
+    // A blank line can omit the final list indent, but still needs all quote markers.
+    if (
+      fence?.indents.some(
+        (indent, level) =>
+          (levels[level]?.length ?? -1) < indent && !(level === levels.length - 1 && !rest.trim()),
+      )
+    )
       fence = undefined;
-    const match = FENCE.exec(line.slice(quote.length));
+    const match = FENCE.exec(rest);
     const marker = match?.[2];
     if (fence !== undefined) {
       if (

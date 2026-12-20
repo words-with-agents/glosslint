@@ -302,6 +302,17 @@ describe("Markdown masking", () => {
     expect(findings.map(({ line }) => line)).toEqual([6]);
   });
 
+  it.each([
+    "- > - ~~~\n  >   code\n  > ~~~\n  > ebike\n  > ~~~\nA ebike.",
+    "- - ~~~\n    code\n~~~\nebike\n~~~\nA ebike.",
+    "> - ~~~\n>\n>   ebike\n>   ~~~\n\nA ebike.",
+    "- ~~~\n\n  ebike\n  ~~~\n\nA ebike.",
+  ])("tracks the list around a fence across blank lines and new blocks in %j", (text) => {
+    expect(check(text).map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
+      [6, 3, "eBike"],
+    ]);
+  });
+
   it("does not close a fence on a list item inside it", () => {
     const findings = check("```md\n- ```\nrack\n```\n\nA rack.\n");
     expect(findings.map((finding) => [finding.line, finding.text])).toEqual([[6, "rack"]]);
