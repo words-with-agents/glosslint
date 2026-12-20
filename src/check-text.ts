@@ -11,7 +11,7 @@ function blank(text: string): string {
 const FRONTMATTER = /^(?:---|\+\+\+)\r?\n[\s\S]*?\r?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\r?\n|$)/;
 // A fence may sit in a list item or a blockquote: `- ```ts`, `> ~~~`.
 const QUOTE_PREFIX = /^(?:[ \t]*>)+/;
-const FENCE = /^[ \t]*((?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})([^\n]*)$/;
+const FENCE = /^([ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*)(`{3,}|~{3,})([^\n]*)$/;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** `<!-- glosslint-ignore -->`, with an optional reason after a space or colon. */
 const IGNORE = /<!--\s*glosslint-ignore(?:[\s:][\s\S]*?)?-->/;
@@ -56,6 +56,19 @@ function ignoredLines(lines: readonly string[]): Set<number> {
   return ignored;
 }
 
+// Markdown tabs advance to four-column stops. The optional space after ">"
+// belongs to the quote marker, not to a nested list's indentation.
+function quoteLevels(prefix: string): string[] {
+  if (!prefix) return [];
+  let extra = 0;
+  const expanded = prefix.replace(/\t/g, (_, offset: number) => {
+    const width = 4 - ((offset + extra) % 4);
+    extra += width - 1;
+    return " ".repeat(width);
+  });
+  return expanded.split(/> ?/).slice(0, -1);
+}
+
 /** {@link maskMarkdown}, plus the Comark text props it blanked, which are checked on their own. */
 function maskMarkdownParts(
   text: string,
@@ -63,19 +76,20 @@ function maskMarkdownParts(
 ): { masked: string; props: ComarkProp[]; ignored: Set<number> } {
   let out = text.replace(FRONTMATTER, blank);
   const lines = out.split("\n");
-  let fence: { marker: string; depth: number } | undefined;
+  let fence: { marker: string; indents: number[] } | undefined;
   for (const [index, line] of lines.entries()) {
     const quote = QUOTE_PREFIX.exec(line)?.[0] ?? "";
-    const depth = quote ? quote.split(">").length - 1 : 0;
-    // Leaving the enclosing quote ends its code block, even without a closing marker.
-    if (fence && depth < fence.depth) fence = undefined;
+    const levels = quoteLevels(quote);
+    // Leaving any enclosing list or quote ends the fence, even without a closing marker.
+    if (fence?.indents.some((indent, level) => (levels[level]?.length ?? -1) < indent))
+      fence = undefined;
     const match = FENCE.exec(line.slice(quote.length));
     const marker = match?.[2];
     if (fence !== undefined) {
       if (
         marker &&
-        !match[1] &&
-        depth === fence.depth &&
+        !match[1]!.trim() &&
+        levels.length === fence.indents.length &&
         marker[0] === fence.marker[0] &&
         marker.length >= fence.marker.length &&
         match[3]!.trim() === ""
@@ -84,7 +98,9 @@ function maskMarkdownParts(
       lines[index] = blank(line);
     } else if (marker && !(marker[0] === "`" && match[3]!.includes("`"))) {
       // A backtick fence's info string has no backtick: "```a```" is a code span.
-      fence = { marker, depth };
+      // A list marker can introduce more quotes, as in "- > ~~~".
+      const indents = quoteLevels(quote + match[1]!).map((part) => (part.trim() ? part.length : 0));
+      fence = { marker, indents };
       lines[index] = blank(line);
     } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
       lines[index] = blank(line);
