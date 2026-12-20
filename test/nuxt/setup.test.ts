@@ -39,6 +39,7 @@ interface FakeApp {
   eslint?: unknown;
   layers?: Array<{ rootDir: string; srcDir?: string; i18n?: unknown; modules?: unknown }>;
   workspaceDir?: string;
+  addonModules?: { eslint: string; jsoncParser?: string; yamlParser?: string };
 }
 
 const twoLocales = {
@@ -69,7 +70,7 @@ function setup(root: string, options: GlosslintNuxtOptions = {}, fake: FakeApp =
     hook: (name: string, fn: (addons: unknown[]) => void) => hooks.set(name, fn),
   } as unknown as Nuxt;
   const warn = vi.fn<(message: string) => void>();
-  setupGlosslint(options, nuxt, modules, { warn });
+  setupGlosslint(options, nuxt, fake.addonModules ?? modules, { warn });
   const addons: Array<{
     name: string;
     getConfigs: () => { imports: unknown[]; configs: string[] };
@@ -442,5 +443,41 @@ describe("glosslint/nuxt when something is missing", () => {
         expect.stringContaining("../../eslint.config.mjs already imports glosslint/eslint"),
       ],
     });
+  });
+
+  it("skips optional locale parsers cleanly when unused and warns when a needed parser is missing", () => {
+    const root = app();
+    const noParsers = { eslint: modules.eslint };
+    expect(setup(root, { localeFiles: false }, { addonModules: noParsers })).toMatchObject({
+      warnings: [],
+      hooked: true,
+    });
+    expect(setup(root, {}, { modules: ["@nuxt/eslint"], addonModules: noParsers })).toMatchObject({
+      warnings: [],
+      hooked: true,
+    });
+    const missingYaml = setup(root, {}, { addonModules: noParsers });
+    expect(missingYaml.hooked).toBe(true);
+    expect(missingYaml.warnings).toEqual([
+      "Source locale files include YAML, which needs `yaml-eslint-parser` to lint, so glosslint skips adding its parser.\nInstall `yaml-eslint-parser` as a devDependency, or set `glosslint.localeFiles: false`.",
+    ]);
+    expect(missingYaml.configs).toEqual({
+      imports: [{ from: modules.eslint, name: "default", as: "glosslint" }],
+      configs: [
+        `...glosslint(${JSON.stringify({ glossary: join(root, ".agents/glossary.md"), ignores: ["i18n/locales/fr.yml"] })})`,
+      ],
+    });
+    const onlyJson = setup(
+      root,
+      { localeFiles: ["en.{json,yml}"] },
+      { addonModules: { eslint: modules.eslint, jsoncParser: modules.jsoncParser } },
+    );
+    expect(onlyJson.warnings).toEqual([
+      "Source locale files include YAML, which needs `yaml-eslint-parser` to lint, so glosslint skips adding its parser.\nInstall `yaml-eslint-parser` as a devDependency, or set `glosslint.localeFiles: false`.",
+    ]);
+    expect(onlyJson.configs?.imports).toEqual([
+      { from: modules.eslint, name: "default", as: "glosslint" },
+      { from: modules.jsoncParser, name: "*", as: "glosslintJsoncParser" },
+    ]);
   });
 });

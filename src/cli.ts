@@ -8,7 +8,6 @@ import { tree } from "readerly/tree";
 import pkg from "../package.json" with { type: "json" };
 import { runCheck, DEFAULT_BASELINE } from "./cli-check.ts";
 import type { CheckOptions } from "./cli-check.ts";
-import { runExport } from "./cli-export.ts";
 import type { ExportOptions } from "./cli-export.ts";
 import {
   CLI_ERRORS,
@@ -293,7 +292,7 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
       "Locale whose forms spell the term, matching entries in --merge (default: en)",
     )
     .action((options: ExportOptions) => {
-      run = () => runExport(options, io);
+      run = async () => (await import("./cli-export.ts")).runExport(options, io);
     });
 
   cli
