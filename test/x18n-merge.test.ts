@@ -108,6 +108,25 @@ describe("mergeX18nGlossary", () => {
     ]);
   });
 
+  it("keeps translation aliases and reports conflicts with their resolved values", () => {
+    const source = `- term: Jetty
+  translations:
+    fr: &quay quai
+- term: Dock
+  translations:
+    fr: *quay
+    fr-CA: *quay
+`;
+    const result = mergeX18nGlossary(source, [
+      { term: "Dock", translations: { fr: "ponton", "fr-CA": "quai" } },
+    ]);
+    expect(result.text).toBe(source);
+    expect(result.unchanged).toEqual(["Dock"]);
+    expect(result.conflicts).toEqual([
+      { term: "Dock", locale: "fr", kept: "quai", dropped: "ponton" },
+    ]);
+  });
+
   it("does not mark an entry the file translates as doNotTranslate, and changes nothing a second time", () => {
     const entries = [
       { term: "Nuxt", doNotTranslate: true },
