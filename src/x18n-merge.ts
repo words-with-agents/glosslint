@@ -242,7 +242,8 @@ function mergeEntry(
     fields.push("doNotTranslate");
   }
   const translations = Object.entries(entry.translations ?? {}).filter(([locale, value]) => {
-    const kept = text(localeMap(map, "translations")?.get(locale, true));
+    const node = localeMap(map, "translations")?.get(locale, true);
+    const kept = text(isAlias(node) ? node.resolve(doc) : node);
     if (kept !== undefined && kept !== value) conflict(locale, kept, value);
     return kept === undefined;
   });
