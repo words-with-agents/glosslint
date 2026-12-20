@@ -11,7 +11,8 @@ function blank(text: string): string {
 const FRONTMATTER = /^(?:---|\+\+\+)\r?\n[\s\S]*?\r?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\r?\n|$)/;
 // A fence may sit in a list item or a blockquote: `- ```ts`, `> ~~~`.
 const QUOTE_PREFIX = /^(?:[ \t]*>)*[ \t]*/;
-const FENCE = /^([ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*)(`{3,}|~{3,})([^\n]*)$/;
+const CONTAINER_PREFIX = /^(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*/;
+const FENCE = /^(`{3,}|~{3,})([^\n]*)$/;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** `<!-- glosslint-ignore -->`, with an optional reason after a space or colon. */
 const IGNORE = /<!--\s*glosslint-ignore(?:[\s:][\s\S]*?)?-->/;
@@ -74,7 +75,7 @@ type MarkdownBlock = {
   indents: number[][];
 } & ({ kind: "fence"; marker: string } | { kind: "list" | "indented" });
 
-function openBlock(prefix: string, marker: string, parent?: MarkdownBlock): MarkdownBlock {
+function openBlock(prefix: string, parent?: MarkdownBlock, marker?: string): MarkdownBlock {
   const indents: number[][] = [];
   for (const [level, part] of quoteLevels(prefix).entries()) {
     const columns = parent?.indents[level]?.slice() ?? [];
@@ -89,7 +90,7 @@ function openBlock(prefix: string, marker: string, parent?: MarkdownBlock): Mark
       columns.push(item.index + item[0].length);
     }
   }
-  return { kind: "fence", marker, indents };
+  return marker ? { kind: "fence", marker, indents } : { kind: "list", indents };
 }
 
 function continueBlock(
@@ -130,27 +131,34 @@ function maskMarkdownParts(
     const rest = line.slice(quote.length);
     const levels = block ? quoteLevels(quote) : [];
     if (block) block = continueBlock(block, levels, !rest.trim());
-    const match = FENCE.exec(rest);
-    const marker = match?.[2];
+    const prefix = CONTAINER_PREFIX.exec(rest)![0];
+    const match = FENCE.exec(rest.slice(prefix.length));
+    const marker = match?.[1];
     if (block && block.kind !== "list") {
       const listIndent = block.indents.at(-1)!.at(-1);
       if (
         block.kind === "fence" &&
         marker &&
-        !match[1]!.trim() &&
+        !prefix &&
         levels.length === block.indents.length &&
         (listIndent === undefined || levels.at(-1)!.length < listIndent + 4) &&
         marker[0] === block.marker[0] &&
         marker.length >= block.marker.length &&
-        match[3]!.trim() === ""
+        match[2]!.trim() === ""
       )
-        block = undefined;
+        block = block.indents.some((columns) => columns.length)
+          ? { kind: "list", indents: block.indents }
+          : undefined;
       lines[index] = blank(line);
-    } else if (marker && !(marker[0] === "`" && match[3]!.includes("`"))) {
+    } else if (marker && !(marker[0] === "`" && match[2]!.includes("`"))) {
       // A backtick fence's info string has no backtick: "```a```" is a code span.
       // A list marker can introduce more quotes, as in "- > ~~~".
-      block = openBlock(quote + match[1]!, marker, block);
+      block = openBlock(quote + prefix, block, marker);
       lines[index] = blank(line);
+    } else if (prefix) {
+      // A later fence can nest inside an item that starts with ordinary prose.
+      block = openBlock(quote + prefix, block);
+      if (block.kind === "indented") lines[index] = blank(line);
     } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
       lines[index] = blank(line);
     }

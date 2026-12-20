@@ -338,6 +338,16 @@ describe("Markdown masking", () => {
     ]);
   });
 
+  it.each([
+    "- item\n  -    ~~~\n    A ebike.",
+    "- item\n  -    ~~~\n      ebike\n\n    A ebike.",
+    "- item\n  ~~~\n  ~~~\n  -    ~~~\n    A ebike.",
+  ])("retains list columns from earlier lines in %j", (text) => {
+    expect(check(text).map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
+      [text.split("\n").length, 7, "eBike"],
+    ]);
+  });
+
   it("measures indentation from the list that still contains the prose", () => {
     const findings = check("- -    ~~~\n    A ebike.");
     expect(findings.map(({ line, column }) => [line, column])).toEqual([[2, 7]]);
