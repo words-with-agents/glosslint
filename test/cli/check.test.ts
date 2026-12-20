@@ -331,6 +331,13 @@ describe("Markdown masking", () => {
     expect(check(text).map(({ line, column }) => [line, column])).toEqual([[5, 3]]);
   });
 
+  it("keeps the outer list when a nested fence leaves a quote", () => {
+    const findings = check("- > ~~~\n   - ~~~\n    A ebike.");
+    expect(findings.map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
+      [3, 7, "eBike"],
+    ]);
+  });
+
   it("measures indentation from the list that still contains the prose", () => {
     const findings = check("- -    ~~~\n    A ebike.");
     expect(findings.map(({ line, column }) => [line, column])).toEqual([[2, 7]]);

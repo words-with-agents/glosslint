@@ -99,7 +99,11 @@ function continueBlock(
 ): MarkdownBlock | undefined {
   for (const [level, indents] of block.indents.entries()) {
     const width = levels[level]?.length;
-    if (width === undefined) return;
+    if (width === undefined) {
+      // Leaving a quote ends its fence, but not a list that contains the quote.
+      const outer = block.indents.slice(0, level);
+      return outer.some((columns) => columns.length) ? { kind: "list", indents: outer } : undefined;
+    }
     // A blank line can omit the final list indent, but still needs all quote markers.
     if (width >= (indents.at(-1) ?? 0) || (blankLine && level === levels.length - 1)) continue;
     // Leaving a list ends the fence. Four spaces beyond the remaining list start indented code.
