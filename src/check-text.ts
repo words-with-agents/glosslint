@@ -10,7 +10,8 @@ function blank(text: string): string {
 
 const FRONTMATTER = /^(?:---|\+\+\+)\r?\n[\s\S]*?\r?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\r?\n|$)/;
 // A fence may sit in a list item or a blockquote: `- ```ts`, `> ~~~`.
-const FENCE = /^[ \t]*((?:>[ \t]?)*)[ \t]*((?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})([^\n]*)$/;
+const QUOTE_PREFIX = /^(?:[ \t]*>)+/;
+const FENCE = /^[ \t]*((?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})([^\n]*)$/;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** `<!-- glosslint-ignore -->`, with an optional reason after a space or colon. */
 const IGNORE = /<!--\s*glosslint-ignore(?:[\s:][\s\S]*?)?-->/;
@@ -62,24 +63,26 @@ function maskMarkdownParts(
 ): { masked: string; props: ComarkProp[]; ignored: Set<number> } {
   let out = text.replace(FRONTMATTER, blank);
   const lines = out.split("\n");
-  // The open fence's marker and blockquote depth; it closes only at the same depth, never on a list item.
   let fence: { marker: string; depth: number } | undefined;
   for (const [index, line] of lines.entries()) {
-    const match = FENCE.exec(line);
-    const marker = match?.[3];
-    const depth = match?.[1]?.split(">").length ?? 0;
+    const quote = QUOTE_PREFIX.exec(line)?.[0] ?? "";
+    const depth = quote ? quote.split(">").length - 1 : 0;
+    // Leaving the enclosing quote ends its code block, even without a closing marker.
+    if (fence && depth < fence.depth) fence = undefined;
+    const match = FENCE.exec(line.slice(quote.length));
+    const marker = match?.[2];
     if (fence !== undefined) {
       if (
         marker &&
-        !match[2] &&
+        !match[1] &&
         depth === fence.depth &&
         marker[0] === fence.marker[0] &&
         marker.length >= fence.marker.length &&
-        match[4]!.trim() === ""
+        match[3]!.trim() === ""
       )
         fence = undefined;
       lines[index] = blank(line);
-    } else if (marker && !(marker[0] === "`" && match[4]!.includes("`"))) {
+    } else if (marker && !(marker[0] === "`" && match[3]!.includes("`"))) {
       // A backtick fence's info string has no backtick: "```a```" is a code span.
       fence = { marker, depth };
       lines[index] = blank(line);

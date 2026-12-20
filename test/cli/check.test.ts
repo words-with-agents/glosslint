@@ -268,6 +268,19 @@ describe("Markdown masking", () => {
     expect(check("- ```\n  rack\n  ```\n\n> ~~~\n> rack\n> ~~~\n")).toEqual([]);
   });
 
+  it("checks prose after leaving the quote that opened a fence", () => {
+    const findings = check("> > ~~~\r\n> > rack\r\n> A rack.\r\n\r\nA rack.");
+    expect(findings.map(({ line, column, text }) => [line, column, text])).toEqual([
+      [3, 5, "rack"],
+      [5, 3, "rack"],
+    ]);
+  });
+
+  it("can open a new fence on the first line outside a quote", () => {
+    const findings = check("> ~~~\n> rack\n~~~\nrack\n~~~\nA rack.");
+    expect(findings.map(({ line, text }) => [line, text])).toEqual([[6, "rack"]]);
+  });
+
   it("does not close a fence on a list item inside it", () => {
     const findings = check("```md\n- ```\nrack\n```\n\nA rack.\n");
     expect(findings.map((finding) => [finding.line, finding.text])).toEqual([[6, "rack"]]);
