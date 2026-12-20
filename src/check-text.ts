@@ -11,7 +11,8 @@ function blank(text: string): string {
 const FRONTMATTER = /^(?:---|\+\+\+)\r?\n[\s\S]*?\r?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\r?\n|$)/;
 // A fence may sit in a list item or a blockquote: `- ```ts`, `> ~~~`.
 const QUOTE_PREFIX = /^(?:[ \t]*>)*[ \t]*/;
-const FENCE = /^([ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*)(`{3,}|~{3,})([^\n]*)$/;
+const CONTAINER_PREFIX = /^(?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*/;
+const FENCE = /^(`{3,}|~{3,})([^\n]*)$/;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** `<!-- glosslint-ignore -->`, with an optional reason after a space or colon. */
 const IGNORE = /<!--\s*glosslint-ignore(?:[\s:][\s\S]*?)?-->/;
@@ -69,6 +70,70 @@ function quoteLevels(prefix: string): string[] {
   return expanded.split(/> ?/);
 }
 
+type MarkdownBlock = {
+  // At each quote level, the content columns of the nested lists and any indented code.
+  indents: number[][];
+} & ({ kind: "fence"; marker: string } | { kind: "paragraph" | "indented" | "closed" });
+
+function openBlock(prefix: string, parent?: MarkdownBlock, marker?: string): MarkdownBlock {
+  const indents: number[][] = [];
+  for (const [level, part] of quoteLevels(prefix).entries()) {
+    const columns = parent?.indents[level]?.slice() ?? [];
+    indents.push(columns);
+    if (!columns.length && part.startsWith("    ")) {
+      columns.push(4);
+      return { kind: "indented", indents };
+    }
+    for (const item of part.matchAll(/\S+ +/g)) {
+      // With five or more spaces, only the first belongs to the list marker.
+      if (/ {5}$/.test(item[0])) {
+        const start = item.index + item[0].trimEnd().length + 1;
+        columns.push(start, start + 4);
+        return { kind: "indented", indents };
+      }
+      columns.push(item.index + item[0].length);
+    }
+  }
+  return marker ? { kind: "fence", marker, indents } : { kind: "paragraph", indents };
+}
+
+function continueBlock(
+  block: MarkdownBlock,
+  levels: string[],
+  blankLine: boolean,
+): MarkdownBlock | "lazy" | undefined {
+  for (const [level, indents] of block.indents.entries()) {
+    const width = levels[level]!.length;
+    // A blank line can omit the final list indent, but still needs all quote markers.
+    const last = level === levels.length - 1;
+    const leftQuote = last && levels.length < block.indents.length;
+    // The line after a closing marker can start code in the same list.
+    const afterFence = block.kind === "closed" && level === block.indents.length - 1;
+    if (blankLine && last) {
+      if (leftQuote || block.kind === "paragraph")
+        return { kind: "closed", indents: block.indents.slice(0, levels.length) };
+      continue;
+    }
+    // Indented code cannot interrupt a paragraph, even when it omits a quote marker.
+    const start = indents.at(-1) ?? 0;
+    if (
+      block.kind === "paragraph" &&
+      width >= (indents.findLast((indent) => indent <= width) ?? 0) + 4
+    )
+      return "lazy";
+    if (!leftQuote && !afterFence && width >= start) continue;
+    // Leaving a quote or list ends its fence. Measure code from the remaining list.
+    const parents = indents.filter((indent) => indent <= width);
+    const code = (parents.at(-1) ?? 0) + 4;
+    const indentsLeft = block.indents.slice(0, level);
+    if (width >= code) return { kind: "indented", indents: [...indentsLeft, [...parents, code]] };
+    if (parents.length || indentsLeft.some((columns) => columns.length))
+      return { kind: "paragraph", indents: [...indentsLeft, parents] };
+    return;
+  }
+  return block;
+}
+
 /** {@link maskMarkdown}, plus the Comark text props it blanked, which are checked on their own. */
 function maskMarkdownParts(
   text: string,
@@ -76,41 +141,56 @@ function maskMarkdownParts(
 ): { masked: string; props: ComarkProp[]; ignored: Set<number> } {
   let out = text.replace(FRONTMATTER, blank);
   const lines = out.split("\n");
-  let fence: { marker: string; indents: number[] } | undefined;
+  let block: MarkdownBlock | undefined;
   for (const [index, line] of lines.entries()) {
     const quote = QUOTE_PREFIX.exec(line)![0];
     const rest = line.slice(quote.length);
-    const levels = fence ? quoteLevels(quote) : [];
-    // Leaving any enclosing list or quote ends the fence, even without a closing marker.
-    // A blank line can omit the final list indent, but still needs all quote markers.
-    if (
-      fence?.indents.some(
-        (indent, level) =>
-          (levels[level]?.length ?? -1) < indent && !(level === levels.length - 1 && !rest.trim()),
-      )
-    )
-      fence = undefined;
-    const match = FENCE.exec(rest);
-    const marker = match?.[2];
-    if (fence !== undefined) {
+    const levels = block ? quoteLevels(quote) : [];
+    const prefix = CONTAINER_PREFIX.exec(rest)![0];
+    const content = rest.slice(prefix.length);
+    const match = FENCE.exec(content);
+    const marker = match?.[1];
+    const container = !!prefix || quote.includes(">");
+    const previous = block;
+    const underline = block?.kind === "paragraph" && /^(?:-+|=+)\s*$/.test(rest);
+    // A paragraph can continue without repeating the surrounding quote and list markers.
+    const prose = !container && !marker && !underline && !HEADING.test(line) && rest.trim();
+    if (block && !(block.kind === "paragraph" && prose)) {
+      const next = continueBlock(block, levels, !rest.trim());
+      if (next === "lazy") continue;
+      block = next;
+    }
+    if (block?.kind === "indented" || block?.kind === "fence") {
+      const listIndent = block.indents.at(-1)!.at(-1);
       if (
+        block.kind === "fence" &&
         marker &&
-        !match[1]!.trim() &&
-        levels.length === fence.indents.length &&
-        marker[0] === fence.marker[0] &&
-        marker.length >= fence.marker.length &&
-        match[3]!.trim() === ""
+        !prefix &&
+        levels.length === block.indents.length &&
+        levels.at(-1)!.length < (listIndent ?? 0) + 4 &&
+        marker[0] === block.marker[0] &&
+        marker.length >= block.marker.length &&
+        match[2]!.trim() === ""
       )
-        fence = undefined;
+        block = { kind: "closed", indents: block.indents };
       lines[index] = blank(line);
-    } else if (marker && !(marker[0] === "`" && match[3]!.includes("`"))) {
+    } else if (marker && !(marker[0] === "`" && match[2]!.includes("`"))) {
       // A backtick fence's info string has no backtick: "```a```" is a code span.
       // A list marker can introduce more quotes, as in "- > ~~~".
-      const indents = quoteLevels(quote + match[1]!).map((part) => (part.trim() ? part.length : 0));
-      fence = { marker, indents };
+      block = openBlock(quote + prefix, block, marker);
       lines[index] = blank(line);
+    } else if (underline && block && block === previous && levels.length === block.indents.length) {
+      // A setext underline ends the paragraph without starting another list item.
+      block = { kind: "closed", indents: block.indents };
+    } else if (block && HEADING.test(line)) {
+      block = { kind: "closed", indents: block.indents };
     } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
       lines[index] = blank(line);
+    } else if (container || (!block && prose)) {
+      // Track top-level paragraphs too, so indentation cannot interrupt their prose.
+      block = openBlock(quote + prefix, block);
+      if (block.kind === "indented") lines[index] = blank(line);
+      else if (!content.trim()) block = { kind: "closed", indents: block.indents };
     }
   }
   const ignored = ignoredLines(lines);

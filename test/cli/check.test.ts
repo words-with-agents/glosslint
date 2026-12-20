@@ -2,6 +2,7 @@ import { chmodSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import { fixFileText } from "../../src/check-text.ts";
 import { checkFileText, maskMarkdown } from "../../src/cli.ts";
 import { createMatcher } from "../../src/matcher.ts";
 import type { CliReport } from "../../src/types.ts";
@@ -311,6 +312,97 @@ describe("Markdown masking", () => {
     expect(check(text).map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
       [6, 3, "eBike"],
     ]);
+  });
+
+  it.each([
+    "    ~~~\n    code\n    ~~~\nA ebike.",
+    "Paragraph\n# Heading\n    ebike\nA ebike.",
+    "    ebike\n    ~~~\n    ebike\nA ebike.",
+    "\t```\n\tebike\n\t```\nA ebike.",
+  ])("checks prose after standalone indented code in %j", (text) => {
+    expect(check(text).map(({ line, column }) => [line, column])).toEqual([[4, 3]]);
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
+      text.replace("A ebike.", "A eBike."),
+    );
+  });
+
+  it("keeps indented continuations of a top-level paragraph", () => {
+    expect(check("Paragraph\n    A ebike.").map(({ line, column }) => [line, column])).toEqual([
+      [2, 7],
+    ]);
+  });
+
+  it.each([
+    "-    ~~~\n    ebike\n    ~~~\n\nA ebike.",
+    "> 100. ~~~\n>     ebike\n>     ~~~\n\nA ebike.",
+    "- -    ~~~\n      ~~~\n      ebike\n\nA ebike.",
+  ])("leaves indented code after a list fence alone in %j", (text) => {
+    expect(check(text).map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
+      [5, 3, "eBike"],
+    ]);
+  });
+
+  it.each([
+    "-    ~~~\n         ~~~\n         ebike\n\nA ebike.",
+    "-     ~~~\n      ~~~\n      ebike\n\nA ebike.",
+    "- -    ~~~\n    ~~~\n    ebike\n\nA ebike.",
+  ])("respects the list around a second indented marker in %j", (text) => {
+    expect(check(text).map(({ line, column }) => [line, column])).toEqual([[5, 3]]);
+  });
+
+  it("keeps the outer list when a nested fence leaves a quote", () => {
+    const findings = check("- > ~~~\n   - ~~~\n    A ebike.");
+    expect(findings.map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
+      [3, 7, "eBike"],
+    ]);
+  });
+
+  it.each([
+    "- item\n  -    ~~~\n    A ebike.",
+    "- item\n  -    ~~~\n      ebike\n\n    A ebike.",
+    "- item\n  ~~~\n  ~~~\n  -    ~~~\n    A ebike.",
+  ])("retains list columns from earlier lines in %j", (text) => {
+    expect(check(text).map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
+      [text.split("\n").length, 7, "eBike"],
+    ]);
+  });
+
+  it.each([
+    "- > ~~~\n  ~~~\n> ~~~\n    A ebike.",
+    "- > ~~~\n  ~~~\n  ~~~\n      A ebike.",
+    "> ~~~\n~~~\n    ~~~\nA ebike.",
+    "- item\n  ~~~\n>     A ebike.",
+    "- item\n  - \n      A ebike.",
+  ])("leaves code untouched when a quote ends in %j", (text) => {
+    expect(check(text)).toEqual([]);
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(text);
+  });
+
+  it.each([
+    "- > ~~~\n      ~~~\n      ~~~\n  A ebike.",
+    "- > ~~~\n\n      ~~~\n  A ebike.",
+    "> - > ~~~\n\n>     ~~~\n> A ebike.",
+  ])("checks prose after indented markers outside a quote in %j", (text) => {
+    expect(check(text).map(({ line, column }) => [line, column])).toEqual([[4, 5]]);
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
+      text.replace("ebike", "eBike"),
+    );
+  });
+
+  it.each([
+    ["- item\n> - item\n    A ebike.", 7],
+    ["> - item\nitem\n>     A ebike.", 9],
+    ["- - item\n  - \n      A ebike.", 9],
+  ] as const)("keeps checking list prose in %j", (text, column) => {
+    expect(check(text).map((finding) => [finding.line, finding.column])).toEqual([[3, column]]);
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
+      text.replace("ebike", "eBike"),
+    );
+  });
+
+  it("measures indentation from the list that still contains the prose", () => {
+    const findings = check("- -    ~~~\n    A ebike.");
+    expect(findings.map(({ line, column }) => [line, column])).toEqual([[2, 7]]);
   });
 
   it("does not close a fence on a list item inside it", () => {
