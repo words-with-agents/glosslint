@@ -353,6 +353,8 @@ describe("Markdown masking", () => {
     "- > ~~~\n  ~~~\n> ~~~\n    A ebike.",
     "- > ~~~\n  ~~~\n  ~~~\n      A ebike.",
     "> ~~~\n~~~\n    ~~~\nA ebike.",
+    "- item\n  ~~~\n>     A ebike.",
+    "- item\n  - \n      A ebike.",
   ])("leaves code untouched when a quote ends in %j", (text) => {
     expect(check(text)).toEqual([]);
     expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(text);
@@ -364,6 +366,17 @@ describe("Markdown masking", () => {
     "> - > ~~~\n\n>     ~~~\n> A ebike.",
   ])("checks prose after indented markers outside a quote in %j", (text) => {
     expect(check(text).map(({ line, column }) => [line, column])).toEqual([[4, 5]]);
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
+      text.replace("ebike", "eBike"),
+    );
+  });
+
+  it.each([
+    ["- item\n> - item\n    A ebike.", 7],
+    ["> - item\nitem\n>     A ebike.", 9],
+    ["- - item\n  - \n      A ebike.", 9],
+  ] as const)("keeps checking list prose in %j", (text, column) => {
+    expect(check(text).map((finding) => [finding.line, finding.column])).toEqual([[3, column]]);
     expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
       text.replace("ebike", "eBike"),
     );
