@@ -281,6 +281,13 @@ describe("Markdown masking", () => {
     expect(findings.map(({ line, text }) => [line, text])).toEqual([[6, "rack"]]);
   });
 
+  it("leaves quoted code inside a list alone when the previous quote ends", () => {
+    const findings = check("> ~~~\n> ebike\n- > ~~~\n  > ebike\n  > ~~~\nA ebike.");
+    expect(findings.map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
+      [6, 3, "eBike"],
+    ]);
+  });
+
   it("does not close a fence on a list item inside it", () => {
     const findings = check("```md\n- ```\nrack\n```\n\nA rack.\n");
     expect(findings.map((finding) => [finding.line, finding.text])).toEqual([[6, "rack"]]);

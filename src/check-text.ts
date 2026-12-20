@@ -11,7 +11,7 @@ function blank(text: string): string {
 const FRONTMATTER = /^(?:---|\+\+\+)\r?\n[\s\S]*?\r?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\r?\n|$)/;
 // A fence may sit in a list item or a blockquote: `- ```ts`, `> ~~~`.
 const QUOTE_PREFIX = /^(?:[ \t]*>)+/;
-const FENCE = /^[ \t]*((?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})([^\n]*)$/;
+const FENCE = /^[ \t]*((?:(?:[-*+]|\d{1,9}[.)])[ \t]+|>[ \t]*)*)(`{3,}|~{3,})([^\n]*)$/;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** `<!-- glosslint-ignore -->`, with an optional reason after a space or colon. */
 const IGNORE = /<!--\s*glosslint-ignore(?:[\s:][\s\S]*?)?-->/;
@@ -84,7 +84,8 @@ function maskMarkdownParts(
       lines[index] = blank(line);
     } else if (marker && !(marker[0] === "`" && match[3]!.includes("`"))) {
       // A backtick fence's info string has no backtick: "```a```" is a code span.
-      fence = { marker, depth };
+      // A list marker can introduce more quotes, as in "- > ~~~".
+      fence = { marker, depth: depth + (match[1]!.match(/>/g)?.length ?? 0) };
       lines[index] = blank(line);
     } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
       lines[index] = blank(line);
