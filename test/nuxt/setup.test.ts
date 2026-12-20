@@ -469,9 +469,10 @@ describe("glosslint/nuxt when something is missing", () => {
     });
     const onlyJson = setup(
       root,
-      { localeFiles: ["en.{json,yml}"] },
+      { localeFiles: ["en.{json,yml}", "en.ts"], eslint: { files: ["app/**/*.ts"] } },
       { addonModules: { eslint: modules.eslint, jsoncParser: modules.jsoncParser } },
     );
+    expect(onlyJson.configs?.configs.at(-1)).toContain('"files":["app/**/*.ts","en.json","en.ts"]');
     expect(onlyJson.warnings).toEqual([
       "Source locale files include YAML, which needs `yaml-eslint-parser` to lint, so glosslint skips adding its parser.\nInstall `yaml-eslint-parser` as a devDependency, or set `glosslint.localeFiles: false`.",
     ]);

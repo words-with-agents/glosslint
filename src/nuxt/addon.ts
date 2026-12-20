@@ -86,9 +86,13 @@ export function eslintAddon(input: AddonInput): AddonResult {
       `{ name: ${JSON.stringify(`glosslint/locales/${kind}`)}, files: ${JSON.stringify(files)}, languageOptions: { parser: ${name} } }`,
     );
   }
+  const localeFiles = parserFiles.filter((file) => {
+    const kind = parserOf(file);
+    return kind === undefined || input.modules[`${kind}Parser`] !== undefined;
+  });
   const options = {
     ...(input.glossary === undefined ? {} : { glossary: input.glossary }),
-    ...(input.files === undefined ? {} : { files: [...input.files, ...input.localeFiles] }),
+    ...(input.files === undefined ? {} : { files: [...input.files, ...localeFiles] }),
     ...(input.ignores.length > 0 ? { ignores: input.ignores } : {}),
     ...(input.ignoreCallees === undefined ? {} : { ignoreCallees: input.ignoreCallees }),
     ...(input.identifierAvoid === undefined ? {} : { identifierAvoid: input.identifierAvoid }),
