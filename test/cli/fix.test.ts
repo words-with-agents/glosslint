@@ -2,8 +2,11 @@ import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { fixFileText } from "../../src/check-text.ts";
+import { createMatcher } from "../../src/matcher.ts";
 import type { CliReport } from "../../src/types.ts";
+import { bike } from "../core/bike.ts";
 import { run } from "./run.ts";
 
 const tech = fileURLToPath(new URL("../../src/presets/tech.ts", import.meta.url));
@@ -21,6 +24,17 @@ const read = (name: string) => readFileSync(join(dir, name), "utf8");
 const fix = (...args: string[]) => run([...args, "--fix", "--corpus", tech], dir);
 
 describe("glosslint check --fix", () => {
+  it("checks each version of a paragraph once and keeps the remaining suggestions", () => {
+    const matcher = createMatcher(bike);
+    const check = vi.spyOn(matcher, "check");
+    const result = fixFileText(matcher, "An e-bike near the rack.", "a.txt");
+    expect(check.mock.calls.map(([text]) => text)).toEqual([
+      "An e-bike near the rack.",
+      "An eBike near the rack.",
+    ]);
+    expect(result.findings.map((finding) => finding.text)).toEqual(["rack"]);
+  });
+
   it("writes every autofix into the file and exits 0 when nothing is left", async () => {
     write("a.md", "We use Github and Typescript here.\n");
     expect(await fix("a.md")).toEqual({

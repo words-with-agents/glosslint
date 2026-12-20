@@ -297,10 +297,11 @@ export function fixFileText(
 ): { text: string; fixed: number; findings: CliFinding[] } {
   let fixed = 0;
   for (let pass = 0; pass < FIX_PASSES; pass++) {
+    const placed = scan(matcher, text, file, options);
     const edits: CliFinding[] = [];
-    for (const { finding, autofix } of scan(matcher, text, file, options))
+    for (const { finding, autofix } of placed)
       if (autofix && finding.start >= (edits.at(-1)?.end ?? 0)) edits.push(finding);
-    if (edits.length === 0) break;
+    if (edits.length === 0) return { text, fixed, findings: placed.map(({ finding }) => finding) };
     let out = "";
     let at = 0;
     for (const edit of edits) {
