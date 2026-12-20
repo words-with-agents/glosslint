@@ -326,6 +326,26 @@ describe("Markdown masking", () => {
     );
   });
 
+  it("checks an indented continuation after a code span", () => {
+    const text = "```a``` is inline.\n    A ebike.";
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
+      text.replace("ebike", "eBike"),
+    );
+  });
+
+  it.each(["***", "  _ _ _", "- - -", "---"])(
+    "protects code after the thematic break %j",
+    (rule) => {
+      const text = [rule, "    ~~~", "    A ebike."].join("\n");
+      expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(text);
+    },
+  );
+
+  it("recognizes a spaced thematic break inside a list item", () => {
+    const text = "1. - - -\n       A ebike.";
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(text);
+  });
+
   it("keeps indented continuations of a top-level paragraph", () => {
     expect(check("Paragraph\n    A ebike.").map(({ line, column }) => [line, column])).toEqual([
       [2, 7],
