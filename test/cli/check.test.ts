@@ -2,6 +2,7 @@ import { chmodSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import { fixFileText } from "../../src/check-text.ts";
 import { checkFileText, maskMarkdown } from "../../src/cli.ts";
 import { createMatcher } from "../../src/matcher.ts";
 import type { CliReport } from "../../src/types.ts";
@@ -346,6 +347,26 @@ describe("Markdown masking", () => {
     expect(check(text).map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
       [text.split("\n").length, 7, "eBike"],
     ]);
+  });
+
+  it.each([
+    "- > ~~~\n  ~~~\n> ~~~\n    A ebike.",
+    "- > ~~~\n  ~~~\n  ~~~\n      A ebike.",
+    "> ~~~\n~~~\n    ~~~\nA ebike.",
+  ])("leaves code untouched when a quote ends in %j", (text) => {
+    expect(check(text)).toEqual([]);
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(text);
+  });
+
+  it.each([
+    "- > ~~~\n      ~~~\n      ~~~\n  A ebike.",
+    "- > ~~~\n\n      ~~~\n  A ebike.",
+    "> - > ~~~\n\n>     ~~~\n> A ebike.",
+  ])("checks prose after indented markers outside a quote in %j", (text) => {
+    expect(check(text).map(({ line, column }) => [line, column])).toEqual([[4, 5]]);
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
+      text.replace("ebike", "eBike"),
+    );
   });
 
   it("measures indentation from the list that still contains the prose", () => {
