@@ -313,6 +313,29 @@ describe("Markdown masking", () => {
     ]);
   });
 
+  it.each([
+    "-    ~~~\n    ebike\n    ~~~\n\nA ebike.",
+    "> 100. ~~~\n>     ebike\n>     ~~~\n\nA ebike.",
+    "- -    ~~~\n      ~~~\n      ebike\n\nA ebike.",
+  ])("leaves indented code after a list fence alone in %j", (text) => {
+    expect(check(text).map(({ line, column, fix }) => [line, column, fix?.replace])).toEqual([
+      [5, 3, "eBike"],
+    ]);
+  });
+
+  it.each([
+    "-    ~~~\n         ~~~\n         ebike\n\nA ebike.",
+    "-     ~~~\n      ~~~\n      ebike\n\nA ebike.",
+    "- -    ~~~\n    ~~~\n    ebike\n\nA ebike.",
+  ])("respects the list around a second indented marker in %j", (text) => {
+    expect(check(text).map(({ line, column }) => [line, column])).toEqual([[5, 3]]);
+  });
+
+  it("measures indentation from the list that still contains the prose", () => {
+    const findings = check("- -    ~~~\n    A ebike.");
+    expect(findings.map(({ line, column }) => [line, column])).toEqual([[2, 7]]);
+  });
+
   it("does not close a fence on a list item inside it", () => {
     const findings = check("```md\n- ```\nrack\n```\n\nA rack.\n");
     expect(findings.map((finding) => [finding.line, finding.text])).toEqual([[6, "rack"]]);

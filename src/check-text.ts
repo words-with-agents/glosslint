@@ -69,6 +69,50 @@ function quoteLevels(prefix: string): string[] {
   return expanded.split(/> ?/);
 }
 
+type MarkdownBlock = {
+  // At each quote level, the content columns of the nested lists and any indented code.
+  indents: number[][];
+} & ({ kind: "fence"; marker: string } | { kind: "list" | "indented" });
+
+function openBlock(prefix: string, marker: string, parent?: MarkdownBlock): MarkdownBlock {
+  const indents: number[][] = [];
+  for (const [level, part] of quoteLevels(prefix).entries()) {
+    const columns = parent?.indents[level]?.slice() ?? [];
+    indents.push(columns);
+    for (const item of part.matchAll(/\S+ +/g)) {
+      // With five or more spaces, only the first belongs to the list marker.
+      if (/ {5}$/.test(item[0])) {
+        const start = item.index + item[0].trimEnd().length + 1;
+        columns.push(start, start + 4);
+        return { kind: "indented", indents };
+      }
+      columns.push(item.index + item[0].length);
+    }
+  }
+  return { kind: "fence", marker, indents };
+}
+
+function continueBlock(
+  block: MarkdownBlock,
+  levels: string[],
+  blankLine: boolean,
+): MarkdownBlock | undefined {
+  for (const [level, indents] of block.indents.entries()) {
+    const width = levels[level]?.length;
+    if (width === undefined) return;
+    // A blank line can omit the final list indent, but still needs all quote markers.
+    if (width >= (indents.at(-1) ?? 0) || (blankLine && level === levels.length - 1)) continue;
+    // Leaving a list ends the fence. Four spaces beyond the remaining list start indented code.
+    const parents = indents.filter((indent) => indent <= width);
+    const code = (parents.at(-1) ?? 0) + 4;
+    const indentsLeft = block.indents.slice(0, level);
+    if (width >= code) return { kind: "indented", indents: [...indentsLeft, [...parents, code]] };
+    if (parents.length) return { kind: "list", indents: [...indentsLeft, parents] };
+    return;
+  }
+  return block;
+}
+
 /** {@link maskMarkdown}, plus the Comark text props it blanked, which are checked on their own. */
 function maskMarkdownParts(
   text: string,
@@ -76,38 +120,32 @@ function maskMarkdownParts(
 ): { masked: string; props: ComarkProp[]; ignored: Set<number> } {
   let out = text.replace(FRONTMATTER, blank);
   const lines = out.split("\n");
-  let fence: { marker: string; indents: number[] } | undefined;
+  let block: MarkdownBlock | undefined;
   for (const [index, line] of lines.entries()) {
     const quote = QUOTE_PREFIX.exec(line)![0];
     const rest = line.slice(quote.length);
-    const levels = fence ? quoteLevels(quote) : [];
-    // Leaving any enclosing list or quote ends the fence, even without a closing marker.
-    // A blank line can omit the final list indent, but still needs all quote markers.
-    if (
-      fence?.indents.some(
-        (indent, level) =>
-          (levels[level]?.length ?? -1) < indent && !(level === levels.length - 1 && !rest.trim()),
-      )
-    )
-      fence = undefined;
+    const levels = block ? quoteLevels(quote) : [];
+    if (block) block = continueBlock(block, levels, !rest.trim());
     const match = FENCE.exec(rest);
     const marker = match?.[2];
-    if (fence !== undefined) {
+    if (block && block.kind !== "list") {
+      const listIndent = block.indents.at(-1)!.at(-1);
       if (
+        block.kind === "fence" &&
         marker &&
         !match[1]!.trim() &&
-        levels.length === fence.indents.length &&
-        marker[0] === fence.marker[0] &&
-        marker.length >= fence.marker.length &&
+        levels.length === block.indents.length &&
+        (listIndent === undefined || levels.at(-1)!.length < listIndent + 4) &&
+        marker[0] === block.marker[0] &&
+        marker.length >= block.marker.length &&
         match[3]!.trim() === ""
       )
-        fence = undefined;
+        block = undefined;
       lines[index] = blank(line);
     } else if (marker && !(marker[0] === "`" && match[3]!.includes("`"))) {
       // A backtick fence's info string has no backtick: "```a```" is a code span.
       // A list marker can introduce more quotes, as in "- > ~~~".
-      const indents = quoteLevels(quote + match[1]!).map((part) => (part.trim() ? part.length : 0));
-      fence = { marker, indents };
+      block = openBlock(quote + match[1]!, marker, block);
       lines[index] = blank(line);
     } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
       lines[index] = blank(line);
