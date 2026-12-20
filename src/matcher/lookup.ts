@@ -79,21 +79,63 @@ export function inflected<T>(
   stems: ReadonlyMap<string, T>,
   key: string,
 ): Found<T> | undefined {
-  const tries: Array<[stem: string, suffix: number, cut: number, map: ReadonlyMap<string, T>]> = [];
-  if (key.endsWith("ing"))
-    tries.push([key.slice(0, -3), 3, 0, verbs], [`${key.slice(0, -3)}e`, 3, 1, verbs]);
-  if (key.endsWith("ed"))
-    tries.push([key.slice(0, -2), 2, 0, verbs], [key.slice(0, -1), 1, 0, verbs]);
-  // A stem is its term's key without `ing`, so the term's own canonical form loses three letters.
-  tries.push([key, 0, 3, stems]);
-  if (key.endsWith("s")) tries.push([key.slice(0, -1), 1, 3, stems]);
-  if (key.endsWith("ed")) tries.push([key.slice(0, -2), 2, 3, stems]);
-  for (const [stem, suffix, cut, map] of tries) {
-    if (stem.length < 3) continue;
-    const value = map.get(stem);
-    if (value) return { value, suffix, cut, verb: true };
+  if (key.length < 3 || (verbs.size === 0 && stems.size === 0)) return undefined;
+  if (verbs.size > 0) {
+    if (key.length >= 5 && key.endsWith("ing")) {
+      const base = key.slice(0, -3);
+      if (base.length >= 3) {
+        const direct = verbs.get(base);
+        if (direct) return { value: direct, suffix: 3, cut: 0, verb: true };
+      }
+      const withE = verbs.get(`${base}e`);
+      if (withE) return { value: withE, suffix: 3, cut: 1, verb: true };
+    } else if (key.length >= 4 && key.endsWith("ed")) {
+      if (key.length >= 5) {
+        const dropped = verbs.get(key.slice(0, -2));
+        if (dropped) return { value: dropped, suffix: 2, cut: 0, verb: true };
+      }
+      const keepingE = verbs.get(key.slice(0, -1));
+      if (keepingE) return { value: keepingE, suffix: 1, cut: 0, verb: true };
+    }
+  }
+  if (stems.size > 0) {
+    // A stem is its term's key without `ing`, so the term's own canonical form loses three letters.
+    const exact = stems.get(key);
+    if (exact) return { value: exact, suffix: 0, cut: 3, verb: true };
+    if (key.length >= 4 && key.endsWith("s")) {
+      const plural = stems.get(key.slice(0, -1));
+      if (plural) return { value: plural, suffix: 1, cut: 3, verb: true };
+    } else if (key.length >= 5 && key.endsWith("ed")) {
+      const past = stems.get(key.slice(0, -2));
+      if (past) return { value: past, suffix: 2, cut: 3, verb: true };
+    }
   }
   return undefined;
+}
+
+function matchCandidate<T>(
+  text: string,
+  candidate: Found<T>,
+  start: number,
+  end: number,
+  next: number,
+  accept: (hit: Hit<T>) => Hit<T> | undefined,
+): Hit<T> | undefined {
+  return accept({
+    value: candidate.value,
+    start,
+    end,
+    next,
+    suffix: candidate.suffix ? text.slice(end - candidate.suffix, end) : "",
+    cut: candidate.cut ?? 0,
+    verb: candidate.verb ?? false,
+  });
+}
+
+function isCandidateList<T>(
+  found: Found<T> | ReadonlyArray<Found<T> | undefined>,
+): found is ReadonlyArray<Found<T> | undefined> {
+  return Array.isArray(found);
 }
 
 /** The longest run of words from `index` whose joined key `find` knows, up to `max` words. */
@@ -116,18 +158,16 @@ export function longest<T>(
   const start = words[index]!.start;
   for (let n = keys.length; n >= 1; n--) {
     const found = find(keys[n - 1]!);
+    if (!found) continue;
     const end = words[index + n - 1]!.end;
-    for (const candidate of [found].flat()) {
-      if (!candidate) continue;
-      const hit = accept({
-        value: candidate.value,
-        start,
-        end,
-        next: index + n,
-        suffix: text.slice(end - candidate.suffix, end),
-        cut: candidate.cut ?? 0,
-        verb: candidate.verb ?? false,
-      });
+    if (isCandidateList(found)) {
+      for (const candidate of found) {
+        if (!candidate) continue;
+        const hit = matchCandidate(text, candidate, start, end, index + n, accept);
+        if (hit) return hit;
+      }
+    } else {
+      const hit = matchCandidate(text, found, start, end, index + n, accept);
       if (hit) return hit;
     }
   }

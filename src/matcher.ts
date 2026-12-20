@@ -121,8 +121,15 @@ function findForm(state: MatcherState, key: string): Found<Entry> | undefined {
 }
 
 // `C++` and the abbreviation `C#` share the key `c`, so both are tried until one's symbols fit.
-function findTerm(state: MatcherState, key: string): Array<Found<Entry> | undefined> {
-  return [findForm(state, key), lookup(state.abbrs, key)];
+function findTerm(
+  state: MatcherState,
+  key: string,
+): Found<Entry> | [Found<Entry>, Found<Entry>] | undefined {
+  const form = findForm(state, key);
+  const abbr = state.abbrs.size > 0 ? lookup(state.abbrs, key) : undefined;
+  if (!abbr) return form;
+  if (!form) return abbr;
+  return [form, abbr];
 }
 
 function startsSentence(state: MatcherState, text: string, start: number): boolean {

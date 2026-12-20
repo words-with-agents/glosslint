@@ -6,6 +6,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, relative, resolve } from "node:path";
 import { escapePath, glob, isDynamicPattern } from "tinyglobby";
 import { applyBaseline, parseBaseline, stringifyBaseline, toBaseline } from "./baseline.ts";
@@ -22,6 +23,7 @@ const DEFAULT_EXTENSIONS = ["md", "mdx", "txt"];
 /** Not `glossary.md`, so no folder's glossary lookup can read it. */
 export const DEFAULT_BASELINE = ".agents/glossary-baseline.json";
 const MARKDOWN = new Set([".md", ".mdx", ".markdown"]);
+const FILE_CONCURRENCY = 16;
 
 /** Options of `glosslint check`. */
 export interface CheckOptions extends CommandOptions {
@@ -124,32 +126,53 @@ function parseExtensions(ext: string | undefined): string[] {
   return list;
 }
 
-export function checkFiles(
+export async function checkFiles(
   files: readonly string[],
   cwd: string,
   loaded: LoadedCorpus,
   fix = false,
 ) {
   const matcher = createMatcher(loaded.corpus);
+  const perFile: Array<{ findings: CliFinding[]; fixed: number }> = Array.from({
+    length: files.length,
+  });
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed) {
+      const index = next++;
+      if (index >= files.length) return;
+      const file = files[index]!;
+      try {
+        const extension = extname(file).toLowerCase();
+        const text = await readFile(file, "utf8");
+        const shown = displayPath(cwd, file);
+        const as = { markdown: MARKDOWN.has(extension), mdx: extension === ".mdx" };
+        if (!fix) {
+          perFile[index] = { findings: checkFileText(matcher, text, shown, as), fixed: 0 };
+          continue;
+        }
+        const result = fixFileText(matcher, text, shown, as);
+        if (result.fixed > 0) await writeFile(file, result.text);
+        perFile[index] = { findings: result.findings, fixed: result.fixed };
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(FILE_CONCURRENCY, files.length) }, () => worker()),
+  );
   const findings: CliFinding[] = [];
   let fixed = 0;
   let fixedFiles = 0;
-  for (const file of files) {
-    const extension = extname(file).toLowerCase();
-    const text = readFileSync(file, "utf8");
-    const shown = displayPath(cwd, file);
-    const as = { markdown: MARKDOWN.has(extension), mdx: extension === ".mdx" };
-    if (!fix) {
-      findings.push(...checkFileText(matcher, text, shown, as));
-      continue;
-    }
-    const result = fixFileText(matcher, text, shown, as);
-    if (result.fixed > 0) {
-      writeFileSync(file, result.text);
-      fixed += result.fixed;
+  for (const entry of perFile) {
+    findings.push(...entry.findings);
+    if (entry.fixed > 0) {
+      fixed += entry.fixed;
       fixedFiles++;
     }
-    findings.push(...result.findings);
   }
   return { findings, fixed, fixedFiles, matcher };
 }
@@ -185,7 +208,11 @@ export async function runCheck(
   const files = await collectFiles(paths, io.cwd, loaded, extensions);
   const output =
     updateTo === undefined ? undefined : baselineOutput(io.cwd, updateTo, loaded, files);
-  const { findings: checked, fixed, fixedFiles } = checkFiles(files, io.cwd, loaded, options.fix);
+  const {
+    findings: checked,
+    fixed,
+    fixedFiles,
+  } = await checkFiles(files, io.cwd, loaded, options.fix);
   let findings = checked;
   if (output !== undefined) {
     const entries = toBaseline(findings);

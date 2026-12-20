@@ -246,6 +246,11 @@ describe("inflected forms", () => {
       "TERM cache-ed -> cached",
       "TERM cache-ing -> caching",
     ]);
+    const short = createMatcher(defineCorpus({ terms: [{ term: "Use" }] }));
+    expect(hits("us-ing and us-ed", undefined, short)).toEqual([
+      "TERM us-ing -> using",
+      "TERM us-ed -> used",
+    ]);
   });
 
   it("reads the stem forms of a term that ends in ing", () => {
@@ -617,6 +622,19 @@ describe("terms and abbreviations with leading or trailing symbols", () => {
     const once = fixed("Buy a pass+ and tag it #ridefree.");
     expect(once).toBe("Buy a Pass+ and tag it #RideFree.");
     expect(fixed(once)).toBe(once);
+  });
+
+  it("checks both a term and an abbreviation that share the same letter key", () => {
+    const langs = createMatcher(
+      defineCorpus({
+        terms: [
+          { term: "C++", case: "exact" },
+          { term: "C Sharp", abbr: ["C#"] },
+        ],
+      }),
+    );
+    expect(hits("Write c++ and C# and C++ today.", undefined, langs)).toEqual(["CASE c++ -> C++"]);
+    expect(hits("Use C# and c# here.", undefined, langs)).toEqual([]);
   });
 });
 
