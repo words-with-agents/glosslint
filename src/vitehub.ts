@@ -61,7 +61,7 @@ const section = {
 async function report(root: string, options: Options) {
   const loaded = await loadCorpus(root, options);
   const files = options.files.length ? await collectFiles(options.files, root, loaded) : [];
-  const { findings, matcher } = checkFiles(files, root, loaded);
+  const { findings, matcher } = await checkFiles(files, root, loaded);
   const byTerm = Map.groupBy(findings, (finding) => finding.term.term);
   return loaded.corpus.terms
     .flatMap((term) => {

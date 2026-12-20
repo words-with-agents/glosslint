@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,17 @@ describe("glosslint check --fix", () => {
       stderr: "",
     });
     expect(read("a.md")).toBe("We use GitHub and TypeScript here.\n");
+  });
+
+  it("applies fixes in order across hard links with different extensions", async () => {
+    write("a.md", "Github and <!-- Typescript -->");
+    linkSync(join(dir, "a.md"), join(dir, "b.txt"));
+    expect(await fix("a.md", "b.txt")).toEqual({
+      code: 0,
+      stdout: "Fixed 2 findings in 2 of 2 files.\n",
+      stderr: "",
+    });
+    expect(read("a.md")).toBe("GitHub and <!-- TypeScript -->");
   });
 
   it("changes nothing on a second run", async () => {
@@ -105,5 +116,30 @@ Fixed 1 finding in 1 of 1 file. 1 finding left.
     write("a.md", "Nothing to fix.\r\n");
     expect(await fix("a.md")).toEqual({ code: 0, stdout: "No findings in 1 file.\n", stderr: "" });
     expect(read("a.md")).toBe("Nothing to fix.\r\n");
+  });
+
+  it("keeps findings ordered and writes only changed files across concurrent batches", async () => {
+    const names = Array.from({ length: 24 }, (_, i) => `doc-${String(i).padStart(2, "0")}.md`);
+    for (const [i, name] of names.entries()) {
+      if (i % 3 === 0) write(name, `File ${i} uses Github.\n`);
+      else if (i % 3 === 1) write(name, `File ${i} is clean.\r\n`);
+      else write(name, `File ${i} uses Typescript.\n`);
+    }
+    const before = await run([".", "--format", "json", "--corpus", tech], dir);
+    expect(before.code).toBe(1);
+    const report = JSON.parse(before.stdout) as CliReport;
+    expect(report.findings.map((finding) => finding.file)).toEqual(
+      names.filter((_, i) => i % 3 !== 1),
+    );
+
+    const fixed = await fix(".", "--format", "json");
+    expect(fixed.code).toBe(0);
+    const fixedReport = JSON.parse(fixed.stdout) as CliReport;
+    expect(fixedReport.summary).toMatchObject({ files: 24, findings: 0, fixed: 16 });
+    for (const [i, name] of names.entries()) {
+      if (i % 3 === 0) expect(read(name)).toBe(`File ${i} uses GitHub.\n`);
+      else if (i % 3 === 1) expect(read(name)).toBe(`File ${i} is clean.\r\n`);
+      else expect(read(name)).toBe(`File ${i} uses TypeScript.\n`);
+    }
   });
 });
