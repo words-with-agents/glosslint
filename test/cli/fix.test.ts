@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,17 @@ describe("glosslint check --fix", () => {
       stderr: "",
     });
     expect(read("a.md")).toBe("We use GitHub and TypeScript here.\n");
+  });
+
+  it("applies fixes in order across hard links with different extensions", async () => {
+    write("a.md", "Github and <!-- Typescript -->");
+    linkSync(join(dir, "a.md"), join(dir, "b.txt"));
+    expect(await fix("a.md", "b.txt")).toEqual({
+      code: 0,
+      stdout: "Fixed 2 findings in 2 of 2 files.\n",
+      stderr: "",
+    });
+    expect(read("a.md")).toBe("GitHub and <!-- TypeScript -->");
   });
 
   it("changes nothing on a second run", async () => {

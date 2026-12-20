@@ -126,6 +126,19 @@ function parseExtensions(ext: string | undefined): string[] {
   return list;
 }
 
+// Each alias keeps its own extension rules and must read the preceding alias's edits.
+function groupFixes(files: readonly string[]) {
+  const groups = new Map<string, number[]>();
+  for (const [index, file] of files.entries()) {
+    const { dev, ino } = statSync(file, { bigint: true });
+    const key = `${dev}:${ino}`;
+    const group = groups.get(key);
+    if (group) group.push(index);
+    else groups.set(key, [index]);
+  }
+  return [...groups.values()];
+}
+
 export async function checkFiles(
   files: readonly string[],
   cwd: string,
@@ -136,34 +149,42 @@ export async function checkFiles(
   const perFile: Array<{ findings: CliFinding[]; fixed: number }> = Array.from({
     length: files.length,
   });
-  let next = 0;
+  const groups = fix ? groupFixes(files) : undefined;
+  const count = groups?.length ?? files.length;
   let failed = false;
+  const processFile = async (index: number) => {
+    if (failed) return;
+    const file = files[index]!;
+    const extension = extname(file).toLowerCase();
+    const text = await readFile(file, "utf8");
+    const shown = displayPath(cwd, file);
+    const as = { markdown: MARKDOWN.has(extension), mdx: extension === ".mdx" };
+    if (!fix) {
+      perFile[index] = { findings: checkFileText(matcher, text, shown, as), fixed: 0 };
+      return;
+    }
+    const result = fixFileText(matcher, text, shown, as);
+    if (result.fixed > 0) await writeFile(file, result.text);
+    perFile[index] = { findings: result.findings, fixed: result.fixed };
+  };
+  let next = 0;
   const worker = async () => {
-    while (!failed) {
+    while (!failed && next < count) {
       const index = next++;
-      if (index >= files.length) return;
-      const file = files[index]!;
       try {
-        const extension = extname(file).toLowerCase();
-        const text = await readFile(file, "utf8");
-        const shown = displayPath(cwd, file);
-        const as = { markdown: MARKDOWN.has(extension), mdx: extension === ".mdx" };
-        if (!fix) {
-          perFile[index] = { findings: checkFileText(matcher, text, shown, as), fixed: 0 };
-          continue;
+        if (!groups) await processFile(index);
+        else {
+          for (const alias of groups[index]!) {
+            await processFile(alias);
+          }
         }
-        const result = fixFileText(matcher, text, shown, as);
-        if (result.fixed > 0) await writeFile(file, result.text);
-        perFile[index] = { findings: result.findings, fixed: result.fixed };
       } catch (error) {
         failed = true;
         throw error;
       }
     }
   };
-  await Promise.all(
-    Array.from({ length: Math.min(FILE_CONCURRENCY, files.length) }, () => worker()),
-  );
+  await Promise.all(Array.from({ length: Math.min(FILE_CONCURRENCY, count) }, () => worker()));
   const findings: CliFinding[] = [];
   let fixed = 0;
   let fixedFiles = 0;
