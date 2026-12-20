@@ -203,7 +203,7 @@ export function setupGlosslint(
   if (ignores.length && Array.isArray(options.localeFiles))
     ignores.push(...options.localeFiles.map((pattern) => `!${pattern}`));
   const lint = typeof options.eslint === "object" ? options.eslint : {};
-  const configs = eslintAddon({
+  const { configs, missingParsers } = eslintAddon({
     modules: { ...modules, corpus: corpus && pathToFileURL(corpus).href },
     glossary,
     localeFiles,
@@ -212,6 +212,15 @@ export function setupGlosslint(
     ignoreCallees: lint.ignoreCallees,
     identifierAvoid: lint.identifierAvoid,
   });
+  for (const parser of missingParsers) {
+    const kind = parser === "jsonc-eslint-parser" ? "JSON" : "YAML";
+    logger.warn(
+      warning(
+        `Source locale files include ${kind}, which needs \`${parser}\` to lint, so glosslint skips adding its parser.`,
+        `Install \`${parser}\` as a devDependency, or set \`glosslint.localeFiles: false\`.`,
+      ),
+    );
+  }
   nuxt.hook("eslint:config:addons", (addons) => {
     addons.push({ name: "glosslint", getConfigs: () => configs });
   });

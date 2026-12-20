@@ -10,7 +10,7 @@ icon: i-simple-icons-nuxt
 
 ## Before you start
 
-- In a Nuxt 4 app (`@nuxt/kit >= 4.0.0`), run `pnpm add -D glosslint @nuxt/eslint eslint @nuxtjs/i18n`. Omit `@nuxtjs/i18n` from the install and `modules` if you omit `i18n`.
+- In a Nuxt 4 app (`@nuxt/kit >= 4.0.0`), run `pnpm add -D glosslint @nuxt/eslint eslint @nuxtjs/i18n`, plus `jsonc-eslint-parser` for JSON locales or `yaml-eslint-parser` for YAML locales. Omit `@nuxtjs/i18n` from the install and `modules` if you omit `i18n`.
 - Create `.agents/glossary.md` ([Check your first file](/guide/installation)).
 
 ## Add the module
@@ -83,6 +83,7 @@ Setup issues log a warning with a fix without stopping Nuxt. Except where noted,
 | Duplicate `glosslint/eslint` import | Warns if `eslint.config.*` already imports `glosslint/eslint` and adds no second copy, which ESLint would reject. |
 | Glossary problems | Prints what `glosslint doctor` prints as one warning starting with `` `npx glosslint doctor` reports: `` and each fix. Fixable problems and example failures do not stop linting. Blocking problems or a missing `Only in` path skip ESLint setup so the rest of ESLint still runs. |
 | Unresolved source locale | With automatic detection and active locales, the module warns and lints code only if the selected locale is inactive or several active locales remain with neither `sourceLocale` nor `defaultLocale`. Set `glosslint.sourceLocale` to an active code. Explicit `localeFiles`, `eslint: false` or no `@nuxtjs/i18n` bypass that warning. |
+| Missing locale parser | Warns if source locale files need `jsonc-eslint-parser` or `yaml-eslint-parser` and it is not installed, skips adding that parser and still lints code. Install the parser or set `glosslint.localeFiles: false`. |
 
 Without `@nuxtjs/i18n`, set `localeFiles` to apply the same parsers and rules to your source messages. glosslint reads locale string values, never keys, using the key above each value for its text kind ([Casing and text kinds](/guide/casing)).
 

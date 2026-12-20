@@ -6,17 +6,26 @@ interface AddonImport {
 }
 
 /** What glosslint adds to the generated ESLint config: imports, and flat config items as code. */
-export interface AddonConfigs {
+interface AddonConfigs {
   imports: AddonImport[];
   configs: string[];
+}
+
+/** A parser needed for source locale files that is not installed. */
+type MissingParser = "jsonc-eslint-parser" | "yaml-eslint-parser";
+
+/** The result of building the ESLint addon: the generated config, plus any parser not installed. */
+interface AddonResult {
+  configs: AddonConfigs;
+  missingParsers: MissingParser[];
 }
 
 /** The modules the generated config imports, as `file://` URLs. */
 export interface AddonModules {
   /** `glosslint/eslint`. */
   eslint: string;
-  jsoncParser: string;
-  yamlParser: string;
+  jsoncParser?: string;
+  yamlParser?: string;
   /** The `corpus` module, when the app names one. */
   corpus?: string;
 }
@@ -51,7 +60,7 @@ const quoteSafe = (url: string) => url.replaceAll("'", "%27");
  * files, then `...glosslint({ … })`. Modules are imported by `file://` URL because `@nuxt/eslint`
  * resolves a bare specifier from its own folder, where pnpm does not put glosslint or its parsers.
  */
-export function eslintAddon(input: AddonInput): AddonConfigs {
+export function eslintAddon(input: AddonInput): AddonResult {
   const imports: AddonImport[] = [
     { from: quoteSafe(input.modules.eslint), name: "default", as: "glosslint" },
   ];
@@ -61,20 +70,29 @@ export function eslintAddon(input: AddonInput): AddonConfigs {
     return group ? group[2]!.split(",").map((ext) => `${group[1]}${ext}`) : [pattern];
   });
   const parsers = [
-    ["jsonc", "glosslintJsoncParser", input.modules.jsoncParser],
-    ["yaml", "glosslintYamlParser", input.modules.yamlParser],
+    ["jsonc", "glosslintJsoncParser", "jsonc-eslint-parser", input.modules.jsoncParser],
+    ["yaml", "glosslintYamlParser", "yaml-eslint-parser", input.modules.yamlParser],
   ] as const;
-  for (const [kind, name, from] of parsers) {
+  const missingParsers: MissingParser[] = [];
+  for (const [kind, name, pkg, from] of parsers) {
     const files = parserFiles.filter((file) => parserOf(file) === kind);
     if (files.length === 0) continue;
+    if (from === undefined) {
+      missingParsers.push(pkg);
+      continue;
+    }
     imports.push({ from: quoteSafe(from), name: "*", as: name });
     configs.push(
       `{ name: ${JSON.stringify(`glosslint/locales/${kind}`)}, files: ${JSON.stringify(files)}, languageOptions: { parser: ${name} } }`,
     );
   }
+  const localeFiles = parserFiles.filter((file) => {
+    const kind = parserOf(file);
+    return kind === undefined || input.modules[`${kind}Parser`] !== undefined;
+  });
   const options = {
     ...(input.glossary === undefined ? {} : { glossary: input.glossary }),
-    ...(input.files === undefined ? {} : { files: [...input.files, ...input.localeFiles] }),
+    ...(input.files === undefined ? {} : { files: [...input.files, ...localeFiles] }),
     ...(input.ignores.length > 0 ? { ignores: input.ignores } : {}),
     ...(input.ignoreCallees === undefined ? {} : { ignoreCallees: input.ignoreCallees }),
     ...(input.identifierAvoid === undefined ? {} : { identifierAvoid: input.identifierAvoid }),
@@ -84,5 +102,5 @@ export function eslintAddon(input: AddonInput): AddonConfigs {
     imports.push({ from: quoteSafe(input.modules.corpus), name: "default", as: "glosslintCorpus" });
     configs.push(`...glosslint({ corpus: glosslintCorpus, ...${JSON.stringify(options)} })`);
   }
-  return { imports, configs };
+  return { configs: { imports, configs }, missingParsers };
 }
