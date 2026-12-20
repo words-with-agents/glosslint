@@ -247,7 +247,10 @@ function avoidFinding(
   const replace = hit.suffix ? plural(base) : inflect(base, avoid.ending);
   // "a box crate" holds the avoid word "crate", but "a box box" is no fix.
   const words = splitWords(replace).map((word) => word.toLowerCase());
-  const before = /([\p{L}\p{N}]+)\s+$/u.exec(text.slice(0, hit.start))?.[1]?.toLowerCase();
+  // Start at the hit to avoid rescanning the paragraph for every finding.
+  const previousWord = /(?<=([\p{L}\p{N}]+)\s+)/uy;
+  previousWord.lastIndex = hit.start;
+  const before = previousWord.exec(text)?.[1]?.toLowerCase();
   const after = /^\s+([\p{L}\p{N}]+)/u.exec(text.slice(end))?.[1]?.toLowerCase();
   if (before === words[0] || after === words.at(-1)) return undefined;
   // A replacement ending in a period, such as `hrs.`, takes the place of a sentence's own period.

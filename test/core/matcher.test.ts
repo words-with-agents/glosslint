@@ -965,6 +965,8 @@ describe("sentence starts and replacements", () => {
 
   it("offers no replacement that would repeat the word beside it", () => {
     expect(hits("a box crate")).toEqual([]);
+    expect(hits("a box\n  crate and a wooden crate")).toEqual(["AVOID crate -> box"]);
+    expect(hits("a box, crate")).toEqual(["AVOID crate -> box"]);
     expect(hits("a wooden crate")).toEqual(["AVOID crate -> box"]);
   });
 });
