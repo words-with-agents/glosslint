@@ -315,6 +315,24 @@ describe("Markdown masking", () => {
   });
 
   it.each([
+    "    ~~~\n    code\n    ~~~\nA ebike.",
+    "Paragraph\n# Heading\n    ebike\nA ebike.",
+    "    ebike\n    ~~~\n    ebike\nA ebike.",
+    "\t```\n\tebike\n\t```\nA ebike.",
+  ])("checks prose after standalone indented code in %j", (text) => {
+    expect(check(text).map(({ line, column }) => [line, column])).toEqual([[4, 3]]);
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
+      text.replace("A ebike.", "A eBike."),
+    );
+  });
+
+  it("keeps indented continuations of a top-level paragraph", () => {
+    expect(check("Paragraph\n    A ebike.").map(({ line, column }) => [line, column])).toEqual([
+      [2, 7],
+    ]);
+  });
+
+  it.each([
     "-    ~~~\n    ebike\n    ~~~\n\nA ebike.",
     "> 100. ~~~\n>     ebike\n>     ~~~\n\nA ebike.",
     "- -    ~~~\n      ~~~\n      ebike\n\nA ebike.",

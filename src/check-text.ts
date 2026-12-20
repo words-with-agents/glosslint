@@ -73,14 +73,14 @@ function quoteLevels(prefix: string): string[] {
 type MarkdownBlock = {
   // At each quote level, the content columns of the nested lists and any indented code.
   indents: number[][];
-} & ({ kind: "fence"; marker: string } | { kind: "list" | "indented" | "closed" });
+} & ({ kind: "fence"; marker: string } | { kind: "paragraph" | "indented" | "closed" });
 
 function openBlock(prefix: string, parent?: MarkdownBlock, marker?: string): MarkdownBlock {
   const indents: number[][] = [];
   for (const [level, part] of quoteLevels(prefix).entries()) {
     const columns = parent?.indents[level]?.slice() ?? [];
     indents.push(columns);
-    if (level > 0 && !columns.length && part.startsWith("    ")) {
+    if (!columns.length && part.startsWith("    ")) {
       columns.push(4);
       return { kind: "indented", indents };
     }
@@ -94,7 +94,7 @@ function openBlock(prefix: string, parent?: MarkdownBlock, marker?: string): Mar
       columns.push(item.index + item[0].length);
     }
   }
-  return marker ? { kind: "fence", marker, indents } : { kind: "list", indents };
+  return marker ? { kind: "fence", marker, indents } : { kind: "paragraph", indents };
 }
 
 function continueBlock(
@@ -110,13 +110,16 @@ function continueBlock(
     // The line after a closing marker can start code in the same list.
     const afterFence = block.kind === "closed" && level === block.indents.length - 1;
     if (blankLine && last) {
-      if (leftQuote || block.kind === "list")
+      if (leftQuote || block.kind === "paragraph")
         return { kind: "closed", indents: block.indents.slice(0, levels.length) };
       continue;
     }
     // Indented code cannot interrupt a paragraph, even when it omits a quote marker.
     const start = indents.at(-1) ?? 0;
-    if (block.kind === "list" && width >= (indents.findLast((indent) => indent <= width) ?? 0) + 4)
+    if (
+      block.kind === "paragraph" &&
+      width >= (indents.findLast((indent) => indent <= width) ?? 0) + 4
+    )
       return "lazy";
     if (!leftQuote && !afterFence && width >= start) continue;
     // Leaving a quote or list ends its fence. Measure code from the remaining list.
@@ -125,7 +128,7 @@ function continueBlock(
     const indentsLeft = block.indents.slice(0, level);
     if (width >= code) return { kind: "indented", indents: [...indentsLeft, [...parents, code]] };
     if (parents.length || indentsLeft.some((columns) => columns.length))
-      return { kind: "list", indents: [...indentsLeft, parents] };
+      return { kind: "paragraph", indents: [...indentsLeft, parents] };
     return;
   }
   return block;
@@ -149,10 +152,10 @@ function maskMarkdownParts(
     const marker = match?.[1];
     const container = !!prefix || quote.includes(">");
     const previous = block;
-    const underline = block?.kind === "list" && /^(?:-+|=+)\s*$/.test(rest);
+    const underline = block?.kind === "paragraph" && /^(?:-+|=+)\s*$/.test(rest);
     // A paragraph can continue without repeating the surrounding quote and list markers.
     const prose = !container && !marker && !underline && !HEADING.test(line) && rest.trim();
-    if (block && !(block.kind === "list" && prose)) {
+    if (block && !(block.kind === "paragraph" && prose)) {
       const next = continueBlock(block, levels, !rest.trim());
       if (next === "lazy") continue;
       block = next;
@@ -179,13 +182,15 @@ function maskMarkdownParts(
     } else if (underline && block && block === previous && levels.length === block.indents.length) {
       // A setext underline ends the paragraph without starting another list item.
       block = { kind: "closed", indents: block.indents };
-    } else if (container) {
-      // A later fence can nest inside an item that starts with ordinary prose.
+    } else if (block && HEADING.test(line)) {
+      block = { kind: "closed", indents: block.indents };
+    } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
+      lines[index] = blank(line);
+    } else if (container || (!block && prose)) {
+      // Track top-level paragraphs too, so indentation cannot interrupt their prose.
       block = openBlock(quote + prefix, block);
       if (block.kind === "indented") lines[index] = blank(line);
       else if (!content.trim()) block = { kind: "closed", indents: block.indents };
-    } else if (options.mdx && /^(?:import|export)\s/.test(line)) {
-      lines[index] = blank(line);
     }
   }
   const ignored = ignoredLines(lines);
