@@ -177,6 +177,8 @@ function isKept(key: string, keep: ReadonlySet<string>): boolean {
   );
 }
 
+const HAS_MASKABLE = /[_-]|\p{Ll}\p{Lu}/u;
+
 /**
  * Blanks out what is code rather than words, keeping every offset: placeholders, linked messages, URLs,
  * paths, backtick code, scoped packages, repository refs, and camel, snake and slug tokens unless their
@@ -197,6 +199,7 @@ function mask(text: string, keep: ReadonlySet<string> = new Set()): string {
     }
     out = blankAll(out, PLACEHOLDER);
   }
+  if (!HAS_MASKABLE.test(out)) return out;
   return out.replace(CHUNK, (chunk, start: number) => {
     if (chunk.includes("_")) return isKept(termKey(chunk), keep) ? chunk : " ".repeat(chunk.length);
     const hasDash = chunk.includes("-");

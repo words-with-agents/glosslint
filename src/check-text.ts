@@ -5,7 +5,18 @@ import type { CliFinding, Finding, Matcher, Term, TermSummary, TextKind } from "
 
 /** Blanks a span with spaces, keeping line breaks, so every offset and line stays where it was. */
 function blank(text: string): string {
+  if (!text.includes("\n")) {
+    const cr = text.indexOf("\r");
+    if (cr === -1) return " ".repeat(text.length);
+    if (cr === text.length - 1) return `${" ".repeat(text.length - 1)}\r`;
+  }
   return text.replace(/[^\n\r]/g, " ");
+}
+
+function startsWithAsciiLetter(line: string): boolean {
+  if (line.length === 0) return false;
+  const code = line.charCodeAt(0);
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
 }
 
 const FRONTMATTER = /^(?:---|\+\+\+)\r?\n[\s\S]*?\r?\n(?:---|\+\+\+|\.\.\.)[ \t]*(?:\r?\n|$)/;
@@ -46,7 +57,9 @@ export function maskMarkdown(text: string, options: { mdx?: boolean } = {}): str
  */
 function ignoredLines(lines: readonly string[]): Set<number> {
   const ignored = new Set<number>();
-  for (const [index, line] of lines.entries()) {
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!;
+    if (!line.includes("glosslint-ignore")) continue;
     const comment = IGNORE.exec(line);
     if (!comment) continue;
     if (line.replace(comment[0], "").trim() !== "") {
@@ -141,11 +154,21 @@ function continueBlock(
 function maskMarkdownParts(
   text: string,
   options: { mdx?: boolean },
-): { masked: string; props: ComarkProp[]; ignored: Set<number> } {
-  let out = text.replace(FRONTMATTER, blank);
+): { masked: string; maskedLines: string[]; props: ComarkProp[]; ignored: Set<number> } {
+  let out =
+    text.startsWith("---") || text.startsWith("+++") ? text.replace(FRONTMATTER, blank) : text;
   const lines = out.split("\n");
   let block: MarkdownBlock | undefined;
-  for (const [index, line] of lines.entries()) {
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!;
+    if (
+      (block === undefined || block.kind === "paragraph") &&
+      startsWithAsciiLetter(line) &&
+      (!options.mdx || (!line.startsWith("import") && !line.startsWith("export")))
+    ) {
+      block ??= { kind: "paragraph", indents: [[]] };
+      continue;
+    }
     const quote = QUOTE_PREFIX.exec(line)![0];
     const rest = line.slice(quote.length);
     const levels = block ? quoteLevels(quote) : [];
@@ -209,28 +232,34 @@ function maskMarkdownParts(
     }
   }
   const ignored = ignoredLines(lines);
-  out = lines.join("\n").replace(HTML_COMMENT, blank).replace(INLINE_CODE, blank);
+  out = lines.join("\n");
+  if (out.includes("<!--")) out = out.replace(HTML_COMMENT, blank);
+  if (out.includes("`")) out = out.replace(INLINE_CODE, blank);
   // MDX reads `{...}` as code and has no Comark syntax.
   let props: ComarkProp[] = [];
-  if (!options.mdx) {
+  if (!options.mdx && (out.includes(":") || out.includes("{"))) {
     const comark = maskComark(out.split("\n"), blank);
     out = comark.lines.join("\n");
     props = comark.props;
   }
-  out = out.replace(REFERENCE_DEFINITION, blank);
-  out = out.replace(LINK_TARGET, blank);
-  out = out.replace(LINK_REFERENCE, blank);
-  out = out.replace(AUTOLINK, blank);
-  out = out.replace(TAG, blank);
-  const masked = out
-    .split("\n")
-    .map((line) => {
-      let masked = line.replace(LINE_PREFIX, blank);
-      if (HEADING.test(line)) masked = masked.replace(/[ \t]#+[ \t]*(?=\r?$)/, blank);
-      return masked;
-    })
-    .join("\n");
-  return { masked, props, ignored };
+  if (out.includes("]:")) out = out.replace(REFERENCE_DEFINITION, blank);
+  if (out.includes("](")) out = out.replace(LINK_TARGET, blank);
+  if (out.includes("][")) out = out.replace(LINK_REFERENCE, blank);
+  if (out.includes("<")) {
+    out = out.replace(AUTOLINK, blank);
+    out = out.replace(TAG, blank);
+  }
+  const maskedLines = out.split("\n");
+  for (let i = 0; i < maskedLines.length; i++) {
+    const line = maskedLines[i]!;
+    if (startsWithAsciiLetter(line)) continue;
+    let masked = line.replace(LINE_PREFIX, blank);
+    if (line.includes("#") && HEADING.test(line))
+      masked = masked.replace(/[ \t]#+[ \t]*(?=\r?$)/, blank);
+    maskedLines[i] = masked;
+  }
+  const masked = maskedLines.join("\n");
+  return { masked, maskedLines, props, ignored };
 }
 
 const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*\r?$/;
@@ -246,7 +275,7 @@ interface Block {
 }
 
 /** Splits text into the pieces checked one at a time: headings, table cells, list items and paragraphs. */
-function blocks(original: string, masked: string, markdown: boolean): Block[] {
+function blocks(original: string, lines: readonly string[], markdown: boolean): Block[] {
   const found: Block[] = [];
   let current: Block | undefined;
   const flush = () => {
@@ -254,8 +283,8 @@ function blocks(original: string, masked: string, markdown: boolean): Block[] {
     current = undefined;
   };
   let start = 0;
-  const lines = masked.split("\n");
-  for (const [index, line] of lines.entries()) {
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!;
     const end = start + line.length;
     const source = original.slice(start, end);
     if (line.trim() === "") flush();
@@ -309,9 +338,9 @@ function scan(
   options: { markdown?: boolean; mdx?: boolean },
 ): Placed[] {
   const markdown = options.markdown ?? false;
-  const { masked, props, ignored } = markdown
+  const { masked, maskedLines, props, ignored } = markdown
     ? maskMarkdownParts(text, { mdx: options.mdx ?? false })
-    : { masked: text, props: [], ignored: new Set<number>() };
+    : { masked: text, maskedLines: text.split("\n"), props: [], ignored: new Set<number>() };
   const lineStarts = [0];
   for (let index = text.indexOf("\n"); index !== -1; index = text.indexOf("\n", index + 1))
     lineStarts.push(index + 1);
@@ -328,7 +357,7 @@ function scan(
   const lineEnd = (line: number): number => (lineStarts[line + 1] ?? text.length + 1) - 1;
   const placed: Placed[] = [];
   const all: Block[] = [
-    ...blocks(text, masked, markdown),
+    ...blocks(text, maskedLines, markdown),
     ...props.map((prop) => ({
       start: prop.start,
       end: prop.end,
