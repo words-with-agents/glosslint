@@ -326,6 +326,17 @@ describe("Markdown masking", () => {
     );
   });
 
+  it.each([
+    "Use \\` before an ebike and `ebike`.",
+    "Use \\`ebike\\` in prose.",
+    "Use an ebike and \\\\`ebike`.",
+    "Use an ebike and `ebike\\`.",
+  ])("fixes only prose around escaped backticks in %j", (text) => {
+    expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
+      text.replace("ebike", "eBike"),
+    );
+  });
+
   it("checks an indented continuation after a code span", () => {
     const text = "```a``` is inline.\n    A ebike.";
     expect(fixFileText(matcher, text, "doc.md", { markdown: true }).text).toBe(
