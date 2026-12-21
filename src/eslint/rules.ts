@@ -124,6 +124,16 @@ interface FileCheckCache {
 
 const EMPTY_CHECKS: readonly CheckedSite[] = [];
 
+// Oxlint normalizes settings separately for each rule. Only these options affect string sites.
+function sameStringSettings(a: RuleSettings, b: RuleSettings): boolean {
+  return (
+    a.kindOf === b.kindOf &&
+    (a.ignoreCallees === b.ignoreCallees ||
+      (a.ignoreCallees.length === b.ignoreCallees.length &&
+        a.ignoreCallees.every((name, index) => name === b.ignoreCallees[index])))
+  );
+}
+
 function stringRule(
   bind: Bind,
   codes: ReadonlySet<FindingCode>,
@@ -136,7 +146,7 @@ function stringRule(
       const { corpus, settings } = bind(context);
       const matcher = matcherFor(corpus);
       let entry = fileCaches.get(context.sourceCode);
-      if (!entry || entry.corpus !== corpus || entry.settings !== settings) {
+      if (!entry || entry.corpus !== corpus || !sameStringSettings(entry.settings, settings)) {
         entry = { corpus, settings, nodes: new Map() };
         fileCaches.set(context.sourceCode, entry);
       }
