@@ -16,8 +16,10 @@ const FENCE = /^(`{3,}|~{3,})([^\n]*)$/;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 /** `<!-- glosslint-ignore -->`, with an optional reason after a space or colon. */
 const IGNORE = /<!--\s*glosslint-ignore(?:[\s:][\s\S]*?)?-->/;
+// Only an odd number of backslashes escapes an opening backtick. Inside code they are literal.
 // A code span never crosses a blank line, written with LF or CRLF.
-const INLINE_CODE = /(?<!`)(`+)(?!`)(?:(?!\r?\n[ \t]*\r?\n)[\s\S])*?[^`]\1(?!`)/g;
+const INLINE_CODE =
+  /(?<!\\)(?:\\\\)*\\`|(?<!`)(`+)(?!`)(?:(?!\r?\n[ \t]*\r?\n)[\s\S])*?[^`]\1(?!`)/g;
 const LINK_REFERENCE = /(?<=\])\[[^\]\n]*\]/g;
 const REFERENCE_DEFINITION = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S.*$/gm;
 const AUTOLINK = /<(?:[a-z][a-z\d+.-]*:[^\s<>]*|[^\s<>@]+@[^\s<>]+)>/gi;
