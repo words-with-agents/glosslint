@@ -142,27 +142,34 @@ function maskInline(
   from = 0,
   to = line.length,
 ): { line: string; props: Span[] } {
+  const colon = line.indexOf(":", from);
+  const brace = line.indexOf("{", from);
+  if ((colon === -1 || colon >= to) && (brace === -1 || brace >= to)) {
+    return { line, props: [] };
+  }
   let out = line;
   const props: Span[] = [];
   const scan = (start: number, end: number): void => {
     let attrsAt = -1;
     for (let index = start; index < end;) {
-      INLINE_NAME.lastIndex = index;
-      const name = INLINE_NAME.exec(line);
-      const component = name && readComponent(line, index + name[0].length);
-      if (component && component.end <= end) {
-        out =
-          out.slice(0, index) + blank(out.slice(index, component.end)) + out.slice(component.end);
-        props.push(...component.props);
-        if (component.content) {
-          const [open, close] = component.content;
-          out = out.slice(0, open) + line.slice(open, close) + out.slice(close);
-          scan(open, close);
-        }
-        index = component.end;
-        continue;
-      }
       const char = line[index];
+      if (char === ":") {
+        INLINE_NAME.lastIndex = index;
+        const name = INLINE_NAME.exec(line);
+        const component = name && readComponent(line, index + name[0].length);
+        if (component && component.end <= end) {
+          out =
+            out.slice(0, index) + blank(out.slice(index, component.end)) + out.slice(component.end);
+          props.push(...component.props);
+          if (component.content) {
+            const [open, close] = component.content;
+            out = out.slice(0, open) + line.slice(open, close) + out.slice(close);
+            scan(open, close);
+          }
+          index = component.end;
+          continue;
+        }
+      }
       if (char === "{" && index === attrsAt) {
         const attrs = readProps(line, index);
         if (attrs && attrs.end <= end) {
@@ -223,33 +230,42 @@ export function maskComark(
   lines: string[],
   blank: (text: string) => string,
 ): { lines: string[]; props: ComarkProp[] } {
+  let mayHaveComark = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.includes(":") || line.includes("{")) {
+      mayHaveComark = true;
+      break;
+    }
+  }
+  if (!mayHaveComark) return { lines, props: [] };
   const out = [...lines];
   const props: ComarkProp[] = [];
-  const offsets: number[] = [];
-  let offset = 0;
-  for (const line of lines) {
-    offsets.push(offset);
-    offset += line.length + 1;
-  }
   let depth = 0;
+  let lineOffset = 0;
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!;
-    if (CLOSER.test(line)) {
+    const currentOffset = lineOffset;
+    lineOffset += line.length + 1;
+    const hasColon = line.includes(":");
+    const hasDoubleColon = hasColon && line.includes("::");
+    if (hasDoubleColon && CLOSER.test(line)) {
       out[index] = blank(line);
       depth = Math.max(0, depth - 1);
       continue;
     }
-    const at = (spans: Span[]) =>
-      props.push(
-        ...spans.map((span) => ({
+    const at = (spans: Span[]) => {
+      for (const span of spans) {
+        props.push({
           name: span.name,
-          start: offsets[index]! + span.start,
-          end: offsets[index]! + span.end,
+          start: currentOffset + span.start,
+          end: currentOffset + span.end,
           text: line.slice(span.start, span.end),
-        })),
-      );
+        });
+      }
+    };
     // A slot line, such as `#title` or `#title{unwrap="p"}`, inside a component.
-    const slot = depth > 0 ? SLOT.exec(line) : null;
+    const slot = depth > 0 && line.includes("#") ? SLOT.exec(line) : null;
     if (slot) {
       const end = slot[0].length;
       const attrs = line[end] === "{" ? readProps(line, end) : { end, props: [] };
@@ -259,25 +275,29 @@ export function maskComark(
         continue;
       }
     }
-    const opener = OPENER.exec(line);
+    const opener = hasDoubleColon ? OPENER.exec(line) : null;
     const read = opener ? readComponent(line, opener[0].length) : undefined;
     if (!opener || !read || line.slice(read.end).trim() !== "") {
-      const inline = BARE.test(line) ? { line: blank(line), props: [] } : maskInline(line, blank);
-      out[index] = inline.line;
-      at(inline.props);
+      if (hasColon && BARE.test(line)) {
+        out[index] = blank(line);
+      } else if (hasColon || (line.includes("{") && line.includes("]"))) {
+        const inline = maskInline(line, blank);
+        out[index] = inline.line;
+        if (inline.props.length) at(inline.props);
+      }
       continue;
     }
     out[index] = blank(line);
-    at(read.props);
+    if (read.props.length) at(read.props);
     // An opener's `[text]` is its own paragraph, so it is checked apart from the body below.
     if (read.content) {
       const [start, end] = read.content;
       const inline = maskInline(line, blank, start, end);
-      at(inline.props);
+      if (inline.props.length) at(inline.props);
       props.push({
         name: "",
-        start: offsets[index]! + start,
-        end: offsets[index]! + end,
+        start: currentOffset + start,
+        end: currentOffset + end,
         // The CLI blanks link targets in the page, which this separate text never reaches.
         text: inline.line.slice(start, end).replace(LINK_TARGET, blank),
       });
@@ -291,9 +311,11 @@ export function maskComark(
     if (close >= lines.length || !RULE.test(lines[close]!)) continue;
     const indent: { value?: number } = {};
     for (let row = index + 1; row <= close; row++) {
-      out[row] = blank(lines[row]!);
-      const prop = yamlProps(lines[row]!, offsets[row]!, indent);
+      const rowLine = lines[row]!;
+      out[row] = blank(rowLine);
+      const prop = yamlProps(rowLine, lineOffset, indent);
       if (prop) props.push(prop);
+      lineOffset += rowLine.length + 1;
     }
     index = close;
   }
