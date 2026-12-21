@@ -4,31 +4,18 @@ import { resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { cac } from "cac";
-import { tree } from "readerly/tree";
 import pkg from "../package.json" with { type: "json" };
-import { runCheck, DEFAULT_BASELINE } from "./cli-check.ts";
 import type { CheckOptions } from "./cli-check.ts";
 import type { ExportOptions } from "./cli-export.ts";
-import {
-  CLI_ERRORS,
-  CliError,
-  count,
-  displayPath,
-  isConfigError,
-  loadCorpus,
-  missingGlossary,
-  usage,
-  useColor,
-} from "./cli-corpus.ts";
 import type { CliIo, CommandOptions, ConfigErrorLike } from "./cli-corpus.ts";
-import { formatDoctor } from "./format.ts";
-import { DEFAULT_GLOSSARY, readGlossaryFile } from "./glossary.ts";
 import type { GlossaryProblem } from "./glossary.ts";
 import { createStyle } from "./style.ts";
-import { explain, explainMatches, printCorpus, testCorpus } from "./tools.ts";
 import type { Corpus, CorpusTestFailure, Finding } from "./types.ts";
 
 export { checkFileText, maskMarkdown } from "./check-text.ts";
+
+const DEFAULT_GLOSSARY = ".agents/glossary.md";
+const DEFAULT_BASELINE = ".agents/glossary-baseline.json";
 
 /** Options of `glosslint print`. */
 export interface PrintOptions extends CommandOptions {
@@ -96,6 +83,10 @@ function failureLines(failure: CorpusTestFailure): string[] {
 
 /** `glosslint test`: checks every term's good and bad examples. Exits 1 when one fails. */
 export async function runTest(options: CommandOptions, io: CliIo): Promise<number> {
+  const [{ count, loadCorpus, useColor }, { testCorpus }] = await Promise.all([
+    import("./cli-corpus.ts"),
+    import("./tools.ts"),
+  ]);
   const { corpus } = await loadCorpus(io.cwd, options);
   const style = createStyle(useColor(options, io));
   const tested = corpus.terms.filter(
@@ -129,7 +120,11 @@ export async function runTest(options: CommandOptions, io: CliIo): Promise<numbe
 }
 
 /** Keep the corpus's absolute paths in JSON and show readers paths from their working directory. */
-function forDisplay(corpus: Corpus, cwd: string): Corpus {
+function forDisplay(
+  corpus: Corpus,
+  cwd: string,
+  displayPath: (cwd: string, file: string) => string,
+): Corpus {
   const terms = corpus.terms.map((term) => {
     if (!term.onlyIn) return term;
     const onlyIn = term.onlyIn.map(({ path, why }) => ({ path: displayPath(cwd, path), why }));
@@ -140,11 +135,17 @@ function forDisplay(corpus: Corpus, cwd: string): Corpus {
 
 /** `glosslint print`: writes the corpus as a Markdown glossary or as JSON. */
 export async function runPrint(options: PrintOptions, io: CliIo): Promise<number> {
+  const [{ displayPath, loadCorpus, usage }, { printCorpus }] = await Promise.all([
+    import("./cli-corpus.ts"),
+    import("./tools.ts"),
+  ]);
   const format = options.format ?? "md";
   if (format !== "md" && format !== "json")
     throw usage(`--format is "${format}".`, "Use --format md or --format json.");
   const { corpus } = await loadCorpus(io.cwd, options);
-  io.stdout(printCorpus(format === "json" ? corpus : forDisplay(corpus, io.cwd), format));
+  io.stdout(
+    printCorpus(format === "json" ? corpus : forDisplay(corpus, io.cwd, displayPath), format),
+  );
   return 0;
 }
 
@@ -154,8 +155,12 @@ export async function runExplain(
   options: CommandOptions,
   io: CliIo,
 ): Promise<number> {
+  const [{ displayPath, loadCorpus }, { explain, explainMatches }] = await Promise.all([
+    import("./cli-corpus.ts"),
+    import("./tools.ts"),
+  ]);
   const { corpus } = await loadCorpus(io.cwd, options);
-  io.stdout(`${explain(forDisplay(corpus, io.cwd), query)}\n`);
+  io.stdout(`${explain(forDisplay(corpus, io.cwd, displayPath), query)}\n`);
   return explainMatches(corpus, query).length > 0 ? 0 : 1;
 }
 
@@ -164,6 +169,15 @@ export async function runExplain(
  * form when no problem would drop text. Exits 0 with no problems left, 1 with problems, 2 with no file.
  */
 export async function runDoctor(options: DoctorOptions, io: CliIo): Promise<number> {
+  const [
+    { displayPath, missingGlossary, usage, useColor },
+    { formatDoctor },
+    { readGlossaryFile },
+  ] = await Promise.all([
+    import("./cli-corpus.ts"),
+    import("./format.ts"),
+    import("./glossary.ts"),
+  ]);
   const format = options.format ?? "text";
   if (format !== "text" && format !== "json")
     throw usage(`--format is "${format}".`, "Use --format text or --format json.");
@@ -196,7 +210,12 @@ export async function runDoctor(options: DoctorOptions, io: CliIo): Promise<numb
 }
 
 /** Prints a corpus or usage error as a tree on stderr. */
-function printError(error: ConfigErrorLike & { corpus?: string }, io: CliIo, color: boolean): void {
+async function printError(
+  error: ConfigErrorLike & { corpus?: string },
+  io: CliIo,
+  color: boolean,
+): Promise<void> {
+  const { tree } = await import("readerly/tree");
   const branches: Array<[string, string]> = [];
   if (error.term && !error.why.includes(`"${error.term}"`)) branches.push(["term", error.term]);
   branches.push(["fix", error.fix]);
@@ -223,6 +242,12 @@ function defaultIo(): CliIo {
 
 /** Runs the CLI on `argv` (the arguments after the program name) and resolves to the exit code. */
 export async function main(argv: readonly string[], io: CliIo = defaultIo()): Promise<number> {
+  if (argv.length === 1 && (argv[0] === "--version" || argv[0] === "-v")) {
+    io.stdout(
+      `glosslint/${pkg.version} ${process.platform}-${process.arch} node-${process.version}\n`,
+    );
+    return 0;
+  }
   const cli = cac("glosslint");
   let run: (() => Promise<number>) | undefined;
   let color = io.color ?? false;
@@ -246,7 +271,7 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
     .option("--update-baseline [file]", "Write the findings to the baseline and exit 0")
     .option("--color", colorOption)
     .action((paths: string[], options: CheckOptions) => {
-      run = () => runCheck(paths, options, io);
+      run = async () => (await import("./cli-check.ts")).runCheck(paths, options, io);
     });
 
   cli
@@ -315,12 +340,13 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
     cli.runMatchedCommand();
     return run ? await run() : 0;
   } catch (error) {
+    const { CLI_ERRORS, CliError, isConfigError } = await import("./cli-corpus.ts");
     if (error instanceof CliError || isConfigError(error)) {
-      printError(error, io, color);
+      await printError(error, io, color);
       return 2;
     }
     if (error instanceof Error && error.name === "CACError") {
-      printError(
+      await printError(
         {
           code: CLI_ERRORS.usage,
           why: `${error.message}.`,

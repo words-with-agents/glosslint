@@ -110,9 +110,3 @@ export function yamlDoubleMap(raw: string, cooked: string): number[] | undefined
   if (/[\r\n]/.test(raw)) return undefined;
   return readBack(raw, cooked, "\\", yamlEscape);
 }
-
-/** The identity map, for text whose source is the value itself. */
-export function identityMap(raw: string, cooked: string): number[] | undefined {
-  if (raw !== cooked) return undefined;
-  return Array.from({ length: raw.length + 1 }, (_, index) => index);
-}

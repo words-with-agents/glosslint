@@ -3,7 +3,7 @@ import { type Classified, classify } from "../kind.ts";
 import type { Finding, KindOf, KindSite, TextKind } from "../types.ts";
 import { escapeRegExp, isCodeShape } from "../words.ts";
 import { isRecord } from "../corpus.ts";
-import { identityMap, jsMap, yamlDoubleMap, yamlSingleMap } from "./offsets.ts";
+import { jsMap, yamlDoubleMap, yamlSingleMap } from "./offsets.ts";
 
 /**
  * An AST node from any of the parsers: ESTree, vue-eslint-parser's template, yaml-eslint-parser or
@@ -56,8 +56,8 @@ export interface Site {
   guessed: boolean;
   /** Source offset of the raw text that `map` indexes. */
   base: number;
-  /** Cooked offset to raw offset, or `undefined` when the source can't be read back exactly. */
-  map?: number[];
+  /** Cooked offset to raw offset: `'identity'` when raw equals cooked, a lazy thunk, or `undefined` when unreadable. */
+  map?: "identity" | (() => number[] | undefined);
   /** The source range the text came from, searched when there is no map. */
   within: [number, number];
   /** Whether `replace` can be written into the source as it is. */
@@ -294,7 +294,7 @@ function esSites(
         text,
         ...decide({ name, text }),
         base: node.range[0] + 1,
-        map: jsMap(raw, text),
+        map: raw === text ? "identity" : () => jsMap(raw, text),
         within: node.range,
         safe: isKey ? () => false : noneOf(quote, "\\", ...NEWLINES),
       },
@@ -326,7 +326,7 @@ function esSites(
       kind,
       guessed,
       base,
-      map: exact ? jsMap(raw, cooked) : undefined,
+      map: exact ? (raw === cooked ? "identity" : () => jsMap(raw, cooked)) : undefined,
       within: quasi.range,
       safe: noneOf("`", "${", "\\"),
     });
@@ -397,7 +397,7 @@ function textSite(node: Node, source: string, decide: Decide): Site | undefined 
     fragment,
     ...decide({ name: elementName(node), text, shown: true }),
     base: node.range[0],
-    map: identityMap(raw, text),
+    map: raw === text ? "identity" : undefined,
     within: node.range,
     safe: noneOf("<", "&", "{{", "}}"),
   };
@@ -427,7 +427,7 @@ function attributeSite(
     text,
     ...decide({ name, text }),
     base,
-    map: identityMap(raw, text),
+    map: raw === text ? "identity" : undefined,
     within: value.range,
     safe: quote
       ? noneOf("&", '"', "'", "<", ...NEWLINES)
@@ -462,21 +462,21 @@ function yamlSite(node: Node, decide: Decide): Site | undefined {
       return {
         ...site,
         base: node.range[0],
-        map: /[\r\n]/.test(raw) ? undefined : identityMap(raw, text),
+        map: !/[\r\n]/.test(raw) && raw === text ? "identity" : undefined,
         safe: noneOf("#", ":", ",", "[", "]", "{", "}", ...NEWLINES),
       };
     case "single-quoted":
       return {
         ...site,
         base: node.range[0] + 1,
-        map: yamlSingleMap(raw.slice(1, -1), text),
+        map: () => yamlSingleMap(raw.slice(1, -1), text),
         safe: noneOf("'", ...NEWLINES),
       };
     case "double-quoted":
       return {
         ...site,
         base: node.range[0] + 1,
-        map: yamlDoubleMap(raw.slice(1, -1), text),
+        map: () => yamlDoubleMap(raw.slice(1, -1), text),
         safe: noneOf('"', "\\", ...NEWLINES),
       };
     default:
@@ -502,14 +502,20 @@ function jsonSite(node: Node, decide: Decide): Site | undefined {
   if (text === undefined || raw === undefined || text.trim() === "") return undefined;
   const parent = node.parent;
   if (parent?.type === "JSONProperty" && parent.key === node) return undefined;
+  const inner = raw.slice(1, -1);
   return {
     text,
     ...decide({ name: jsonKeyName(node), text, shown: true }),
     base: node.range[0] + 1,
-    map: jsMap(raw.slice(1, -1), text),
+    map: inner === text ? "identity" : () => jsMap(inner, text),
     within: node.range,
     safe: noneOf(raw.charAt(0), "\\", ...JSON_CONTROL),
   };
+}
+
+/** Resolves a site's offset map once when a finding needs source coordinates. */
+export function resolveSiteMap(site: Site): "identity" | number[] | undefined {
+  return typeof site.map === "function" ? site.map() : site.map;
 }
 
 /**
@@ -518,8 +524,13 @@ function jsonSite(node: Node, decide: Decide): Site | undefined {
  */
 export function place(site: Site, source: string, findings: readonly Finding[]): Placed[] {
   let cursor = site.within[0];
+  const map = resolveSiteMap(site);
   return findings.map((finding) => {
-    const map = site.map;
+    if (map === "identity") {
+      const start = site.base + finding.start;
+      const end = site.base + finding.end;
+      return { range: [start, end], fixable: !finding.fix || site.safe(finding.fix.replace) };
+    }
     if (map) {
       const start = site.base + map[finding.start]!;
       const end = site.base + map[finding.end]!;
@@ -542,6 +553,7 @@ export function stringListener(
   kindOf: KindOf | undefined,
   onSite: (site: Site) => void,
   allowCodeShape?: (text: string) => boolean,
+  onNode?: (node: Node, build: () => Site | Site[] | undefined) => void,
 ): Rule.RuleListener {
   const source = context.sourceCode.text;
   const file = context.filename;
@@ -549,7 +561,18 @@ export function stringListener(
   const skipCodeShape = (text: string) => isCodeShape(text) && !allowCodeShape?.(text);
   // Every parser's node passes `isNode`; the check only turns the listener's ESTree type into `Node`.
   const on = (build: (node: Node) => Site | Site[] | undefined) => (node: unknown) => {
-    if (isNode(node)) for (const site of [build(node) ?? []].flat()) onSite(site);
+    if (!isNode(node)) return;
+    if (onNode) {
+      onNode(node, () => build(node));
+      return;
+    }
+    const built = build(node);
+    if (!built) return;
+    if (Array.isArray(built)) {
+      for (const site of built) onSite(site);
+    } else {
+      onSite(built);
+    }
   };
   const es = (inTemplate: boolean) =>
     on((node) =>
