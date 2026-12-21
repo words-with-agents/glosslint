@@ -147,15 +147,39 @@ export function longest<T>(
   gap: (between: string) => boolean,
   find: (key: string) => Found<T> | ReadonlyArray<Found<T> | undefined> | undefined,
   accept: (hit: Hit<T>) => Hit<T> | undefined = (hit) => hit,
+  prefixes?: ReadonlySet<string>,
 ): Hit<T> | undefined {
-  const keys = [words[index]!.key];
-  while (keys.length < max && index + keys.length < words.length) {
-    const next = index + keys.length;
+  const first = words[index]!.key;
+  if (prefixes && !prefixes.has(first)) return undefined;
+  const start = words[index]!.start;
+  let keys: string[] | undefined;
+  let current = first;
+  let count = 1;
+  while (count < max && index + count < words.length) {
+    const next = index + count;
     const between = text.slice(words[next - 1]!.end, words[next]!.start);
     if (!gap(between)) break;
-    keys.push(keys.at(-1)! + (between.includes("&") ? "&" : "") + words[next]!.key);
+    const joined = current + (between.includes("&") ? "&" : "") + words[next]!.key;
+    if (prefixes && !prefixes.has(joined)) break;
+    keys ??= [first];
+    keys.push(joined);
+    current = joined;
+    count++;
   }
-  const start = words[index]!.start;
+  if (!keys) {
+    const found = find(first);
+    if (!found) return undefined;
+    const end = words[index]!.end;
+    if (isCandidateList(found)) {
+      for (const candidate of found) {
+        if (!candidate) continue;
+        const hit = matchCandidate(text, candidate, start, end, index + 1, accept);
+        if (hit) return hit;
+      }
+      return undefined;
+    }
+    return matchCandidate(text, found, start, end, index + 1, accept);
+  }
   for (let n = keys.length; n >= 1; n--) {
     const found = find(keys[n - 1]!);
     if (!found) continue;

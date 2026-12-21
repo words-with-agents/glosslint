@@ -97,7 +97,6 @@ export function isTitled(text: string): boolean {
 export const WORD_GAP = /^[\s\-‐‑_]+$/;
 
 const TOKEN = /[\p{L}\p{N}](?:[\p{L}\p{N}.]*[\p{L}\p{N}])?/gu;
-const APOSTROPHE = /['’]/;
 const PLACEHOLDER =
   /\{\{[\s\S]*?\}\}|\{\s*[\p{L}\p{N}_$.-]+\s*(?:,\s*(?:number|date|time)[^{}]*)?\}/gu;
 const ICU_HEAD = /\{\s*[\p{L}\p{N}_$.-]+\s*,\s*(?:plural|select|selectordinal)\s*,/gu;
@@ -125,12 +124,31 @@ const CAMEL = /\p{Ll}\p{Lu}/u;
 const SLUG = /^[\p{Ll}\p{N}]+(?:-[\p{Ll}\p{N}]+)+$/u;
 const PATH_EDGE = /[/#@=]/;
 
-function blank(text: string, start: number, end: number): string {
-  return text.slice(0, start) + " ".repeat(end - start) + text.slice(end);
-}
-
 function blankAll(text: string, pattern: RegExp): string {
   return text.replace(pattern, (match) => " ".repeat(match.length));
+}
+
+const LINKED_HINT = /@(?:\.\p{L}+)?:/u;
+const URL_HINT = /:\/\/|www\.|mailto:/i;
+
+function blankCodeSpans(text: string): string {
+  if (LINKED_HINT.test(text)) return blankAll(text, CODE_SPAN);
+  if (!text.includes("@") && !URL_HINT.test(text) && !(text.includes("/") && text.includes("#")))
+    return text;
+  if (!text.includes("\n")) return blankAll(text, CODE_SPAN);
+  let changed = false;
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.includes("@") || URL_HINT.test(line) || (line.includes("/") && line.includes("#"))) {
+      const next = blankAll(line, CODE_SPAN);
+      if (next !== line) {
+        lines[i] = next;
+        changed = true;
+      }
+    }
+  }
+  return changed ? lines.join("\n") : text;
 }
 
 /**
@@ -165,44 +183,47 @@ function isKept(key: string, keep: ReadonlySet<string>): boolean {
  * key is in `keep`.
  */
 function mask(text: string, keep: ReadonlySet<string> = new Set()): string {
-  let out = blankAll(text, BACKTICKS);
-  out = blankAll(out, CODE_SPAN);
-  out = blankAll(out, PATH);
-  if (out.search(ICU_HEAD) !== -1) {
-    const icu = maskIcu(out);
-    if (icu !== undefined) out = icu;
-    else {
-      out = blankAll(out, ICU_HEAD);
-      out = blankAll(out, ICU_BRANCH);
+  let out = text.includes("`") ? blankAll(text, BACKTICKS) : text;
+  out = blankCodeSpans(out);
+  if (out.includes("/")) out = blankAll(out, PATH);
+  if (out.includes("{")) {
+    if (out.search(ICU_HEAD) !== -1) {
+      const icu = maskIcu(out);
+      if (icu !== undefined) out = icu;
+      else {
+        out = blankAll(out, ICU_HEAD);
+        out = blankAll(out, ICU_BRANCH);
+      }
     }
+    out = blankAll(out, PLACEHOLDER);
   }
-  out = blankAll(out, PLACEHOLDER);
-  for (const match of out.matchAll(CHUNK)) {
-    const chunk = match[0];
-    const start = match.index;
-    const end = start + chunk.length;
-    if (chunk.includes("_")) {
-      if (!isKept(termKey(chunk), keep)) out = blank(out, start, end);
-      continue;
+  return out.replace(CHUNK, (chunk, start: number) => {
+    if (chunk.includes("_")) return isKept(termKey(chunk), keep) ? chunk : " ".repeat(chunk.length);
+    const hasDash = chunk.includes("-");
+    const hasDot = chunk.includes(".");
+    if (!hasDash && !hasDot) {
+      return CAMEL.test(chunk) && !isKept(termKey(chunk), keep) ? " ".repeat(chunk.length) : chunk;
     }
-    const slugLike =
-      SLUG.test(chunk) &&
-      (chunk.split("-").length >= 3 ||
-        PATH_EDGE.test(text[start - 1] ?? "") ||
-        PATH_EDGE.test(text[end] ?? ""));
-    if (slugLike) {
-      if (!isKept(termKey(chunk), keep)) out = blank(out, start, end);
-      continue;
+    if (hasDash) {
+      const end = start + chunk.length;
+      const slugLike =
+        SLUG.test(chunk) &&
+        (chunk.split("-").length >= 3 ||
+          PATH_EDGE.test(text[start - 1] ?? "") ||
+          PATH_EDGE.test(text[end] ?? ""));
+      if (slugLike) return isKept(termKey(chunk), keep) ? chunk : " ".repeat(chunk.length);
     }
-    let offset = start;
-    for (const part of chunk.split(/([-.])/)) {
-      if (CAMEL.test(part) && !isKept(termKey(part), keep))
-        out = blank(out, offset, offset + part.length);
-      offset += part.length;
-    }
-  }
-  return out;
+    if (!CAMEL.test(chunk)) return chunk;
+    return chunk
+      .split(/([-.])/)
+      .map((part) =>
+        CAMEL.test(part) && !isKept(termKey(part), keep) ? " ".repeat(part.length) : part,
+      )
+      .join("");
+  });
 }
+
+const LETTER = /\p{L}/u;
 
 /**
  * The words of `text` with their offsets, after `mask`. A word right after an apostrophe that follows
@@ -213,11 +234,13 @@ export function tokenize(text: string, keep: ReadonlySet<string> = new Set()): T
   const tokens: Token[] = [];
   for (const match of masked.matchAll(TOKEN)) {
     const start = match.index;
-    if (APOSTROPHE.test(text[start - 1] ?? "") && /\p{L}/u.test(text[start - 2] ?? "")) continue;
+    const prev = start > 0 ? text.charCodeAt(start - 1) : 0;
+    if ((prev === 0x27 || prev === 0x2019) && LETTER.test(text[start - 2] ?? "")) continue;
     const word = match[0];
+    const lower = word.toLowerCase();
     tokens.push({
       word,
-      key: word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""),
+      key: lower.includes(".") ? lower.replaceAll(".", "") : lower,
       start,
       end: start + word.length,
     });
