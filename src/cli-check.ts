@@ -56,13 +56,16 @@ export async function collectFiles(
   const patterns: string[] = [];
   const ext = extensions.length === 1 ? extensions[0]! : `{${extensions.join(",")}}`;
   for (const path of paths.length > 0 ? paths : ["."]) {
-    if (isDynamicPattern(path)) {
+    const absolute = resolve(cwd, path);
+    if (!existsSync(absolute)) {
+      if (!isDynamicPattern(path))
+        throw usage(
+          `"${path}" does not exist.`,
+          "Pass files, folders or glob patterns that exist.",
+        );
       patterns.push(path);
       continue;
     }
-    const absolute = resolve(cwd, path);
-    if (!existsSync(absolute))
-      throw usage(`"${path}" does not exist.`, "Pass files, folders or glob patterns that exist.");
     if (statSync(absolute).isDirectory()) {
       const folder = toPosix(relative(cwd, absolute));
       patterns.push(folder ? `${escapePath(folder)}/**/*.${ext}` : `**/*.${ext}`);

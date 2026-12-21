@@ -96,6 +96,21 @@ describe("glosslint check", () => {
     expect(stdout).toContain("1 finding in 1 of 1 file.");
   });
 
+  it("fixes only the named file when its brackets also match another path", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-brackets-"));
+    try {
+      writeFileSync(join(dir, "terms.md"), "# Glossary\n\n## Checkout\nBad:\n- Check-out\n");
+      writeFileSync(join(dir, "[slug].md"), "Check-out\n");
+      writeFileSync(join(dir, "s.md"), "Check-out\n");
+      const result = await run(["check", "--fix", "--glossary", "terms.md", "[slug].md"], dir);
+      expect(result.code).toBe(0);
+      expect(readFileSync(join(dir, "[slug].md"), "utf8")).toBe("Checkout\n");
+      expect(readFileSync(join(dir, "s.md"), "utf8")).toBe("Check-out\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reads glob patterns as they are", async () => {
     const { stdout } = await run(["docs/*.mdx"]);
     expect(stdout).toContain("1 finding in 1 of 1 file.");
