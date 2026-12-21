@@ -13,6 +13,7 @@ import {
   nodeAt,
   nodesAt,
   place,
+  resolveSiteMap,
   type Site,
   stringAt,
   stringListener,
@@ -110,18 +111,73 @@ const STRING_CODES = new Set<FindingCode>(["GLOSSLINT_TERM", "GLOSSLINT_CASE"]);
 const AVOID_CODES = new Set<FindingCode>(["GLOSSLINT_AVOID"]);
 const ALL_CODES = new Set<FindingCode>(["GLOSSLINT_TERM", "GLOSSLINT_AVOID", "GLOSSLINT_CASE"]);
 
+interface CheckedSite {
+  site: Site;
+  findings: readonly Finding[];
+}
+
+interface FileCheckCache {
+  corpus: Corpus;
+  settings: RuleSettings;
+  nodes: Map<Node, readonly CheckedSite[]>;
+}
+
+const EMPTY_CHECKS: readonly CheckedSite[] = [];
+
+// Oxlint normalizes settings separately for each rule. Only these options affect string sites.
+function sameStringSettings(a: RuleSettings, b: RuleSettings): boolean {
+  return (
+    a.kindOf === b.kindOf &&
+    (a.ignoreCallees === b.ignoreCallees ||
+      (a.ignoreCallees.length === b.ignoreCallees.length &&
+        a.ignoreCallees.every((name, index) => name === b.ignoreCallees[index])))
+  );
+}
+
 function stringRule(
   bind: Bind,
   codes: ReadonlySet<FindingCode>,
   meta: Rule.RuleMetaData,
+  fileCaches: WeakMap<object, FileCheckCache>,
 ): Rule.RuleModule {
   return {
     meta: { schema: [], messages, ...meta },
     create(context) {
       const { corpus, settings } = bind(context);
       const matcher = matcherFor(corpus);
-      return stringListener(context, settings.ignoreCallees, settings.kindOf, (site) =>
-        report(context, site, matcher.check(site.text, site.kind), codes),
+      let entry = fileCaches.get(context.sourceCode);
+      if (!entry || entry.corpus !== corpus || !sameStringSettings(entry.settings, settings)) {
+        entry = { corpus, settings, nodes: new Map() };
+        fileCaches.set(context.sourceCode, entry);
+      }
+      const cache = entry.nodes;
+      return stringListener(
+        context,
+        settings.ignoreCallees,
+        settings.kindOf,
+        () => {},
+        undefined,
+        (node, build) => {
+          let checked = cache.get(node);
+          if (checked === undefined) {
+            const built = build();
+            let hits: CheckedSite[] | undefined;
+            if (built) {
+              if (Array.isArray(built)) {
+                for (const site of built) {
+                  const findings = matcher.check(site.text, site.kind);
+                  if (findings.length > 0) (hits ??= []).push({ site, findings });
+                }
+              } else {
+                const findings = matcher.check(built.text, built.kind);
+                if (findings.length > 0) hits = [{ site: built, findings }];
+              }
+            }
+            checked = hits ?? EMPTY_CHECKS;
+            cache.set(node, checked);
+          }
+          for (const item of checked) report(context, item.site, item.findings, codes);
+        },
       );
     },
   };
@@ -151,22 +207,24 @@ function commentRule(bind: Bind): Rule.RuleModule {
         type: string;
       }) => {
         if (!comment.range || DIRECTIVE.test(comment.value)) return;
-        const base = source.indexOf(comment.value, comment.range[0]);
-        if (base === -1) return;
         const text = comment.value;
+        const findings = matcher.check(text, "comment");
+        if (findings.length === 0) return;
+        const base = source.indexOf(text, comment.range[0]);
+        if (base === -1) return;
         const site: Site = {
           text,
           kind: "comment",
           guessed: false,
           base,
-          map: Array.from({ length: text.length + 1 }, (_, index) => index),
+          map: "identity",
           within: comment.range,
           safe: (replace) =>
             comment.type === "Line" || comment.type === "YAMLComment"
               ? !/[\r\n]/.test(replace)
               : !replace.includes("*/") && !replace.includes("-->"),
         };
-        report(context, site, matcher.check(text, "comment"), ALL_CODES);
+        report(context, site, findings, ALL_CODES);
       };
       return {
         Program() {
@@ -331,9 +389,13 @@ function onlyInRule(bind: Bind): Rule.RuleModule {
           const term = terms.get(matchKey(site.text));
           const places = term?.onlyIn;
           if (!term || !places || places.some((place) => allowed(place.path))) return;
-          const range = site.map
-            ? [site.base + site.map[0]!, site.base + site.map[site.text.length]!]
-            : site.within;
+          const map = resolveSiteMap(site);
+          const range =
+            map === "identity"
+              ? [site.base, site.base + site.text.length]
+              : map
+                ? [site.base + map[0]!, site.base + map[site.text.length]!]
+                : site.within;
           const reasons = places.flatMap((place) => place.why ?? []);
           const fix = reasons.length
             ? reasons.join(" ")
@@ -361,18 +423,29 @@ function onlyInRule(bind: Bind): Rule.RuleModule {
 
 /** The five rules, with the corpus and settings `bind` gives them on each file. */
 export function createRules(bind: Bind): Record<RuleName, Rule.RuleModule> {
+  const fileCaches = new WeakMap<object, FileCheckCache>();
   return {
-    term: stringRule(bind, STRING_CODES, {
-      type: "suggestion",
-      docs: docs("Spell terms as the corpus does, with the casing it asks for."),
-      fixable: "code",
-      hasSuggestions: true,
-    }),
-    avoid: stringRule(bind, AVOID_CODES, {
-      type: "suggestion",
-      docs: docs("Report words the corpus says to avoid, and suggest the term."),
-      hasSuggestions: true,
-    }),
+    term: stringRule(
+      bind,
+      STRING_CODES,
+      {
+        type: "suggestion",
+        docs: docs("Spell terms as the corpus does, with the casing it asks for."),
+        fixable: "code",
+        hasSuggestions: true,
+      },
+      fileCaches,
+    ),
+    avoid: stringRule(
+      bind,
+      AVOID_CODES,
+      {
+        type: "suggestion",
+        docs: docs("Report words the corpus says to avoid, and suggest the term."),
+        hasSuggestions: true,
+      },
+      fileCaches,
+    ),
     comment: commentRule(bind),
     identifier: identifierRule(bind),
     "only-in": onlyInRule(bind),

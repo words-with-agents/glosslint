@@ -4,7 +4,10 @@ import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { Linter, type ESLint } from "eslint";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import * as matcher from "../src/matcher.ts";
+import plugin from "../src/oxlint.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const oxlint = join(root, "node_modules/.bin/oxlint");
@@ -53,6 +56,30 @@ function lint(cwd: string, ...args: string[]): { code: number | null; findings: 
   });
   return { code: result.status, findings: findings.sort() };
 }
+
+it("shares one matcher check between Oxlint string rules", () => {
+  const create = matcher.createMatcher;
+  const check = vi.fn();
+  const spy = vi.spyOn(matcher, "createMatcher").mockImplementation((...args) => {
+    const instance = create(...args);
+    check.mockImplementation(instance.check.bind(instance));
+    return { ...instance, check };
+  });
+  try {
+    const linter = new Linter({ configType: "flat", cwd: setup() });
+    const messages = linter.verify('const label = "Re-charge point at the rack";', {
+      plugins: { glosslint: plugin as ESLint.Plugin },
+      rules: { "glosslint/term": "error", "glosslint/avoid": "error" },
+    });
+    expect(messages.map((message) => message.ruleId)).toEqual([
+      "glosslint/term",
+      "glosslint/avoid",
+    ]);
+    expect(check).toHaveBeenCalledTimes(1);
+  } finally {
+    spy.mockRestore();
+  }
+});
 
 // Each test spawns oxlint, which starts Node for the plugin.
 describe("oxlint", { timeout: 60_000 }, () => {
