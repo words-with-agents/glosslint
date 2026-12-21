@@ -278,6 +278,7 @@ function checkText(state: MatcherState, text: string, kind: TextKind): Finding[]
   const tokens = tokenize(text, state.keep);
   const accept = withSymbols(text);
   const findings: Finding[] = [];
+  const findTermKey = (key: string) => findTerm(state, key);
   for (let index = 0; index < tokens.length;) {
     const hit = longest(
       text,
@@ -285,8 +286,9 @@ function checkText(state: MatcherState, text: string, kind: TextKind): Finding[]
       index,
       state.termLimit,
       textGap,
-      (key) => findTerm(state, key),
+      findTermKey,
       accept,
+      state.termPrefixes,
     );
     if (!hit) {
       index++;
@@ -296,19 +298,36 @@ function checkText(state: MatcherState, text: string, kind: TextKind): Finding[]
     if (finding) findings.push(finding);
     index = hit.next;
   }
-  const findAvoid = (key: string) => lookup(state.avoids, key);
-  // A longer avoid entry that doesn't apply here must not hide a shorter one that does.
-  const acceptAvoid = (hit: Hit<AvoidEntry>) =>
-    avoidFinding(state, text, hit, kind) ? hit : undefined;
-  for (let index = 0; index < tokens.length;) {
-    const hit = longest(text, tokens, index, state.avoidLimit, avoidGap, findAvoid, acceptAvoid);
-    const finding = hit && avoidFinding(state, text, hit, kind);
-    if (!hit || !finding) {
-      index++;
-      continue;
+  if (state.avoids.size > 0) {
+    const findAvoid = (key: string) => lookup(state.avoids, key);
+    // A longer avoid entry that doesn't apply here must not hide a shorter one that does.
+    const matched: Finding[] = [];
+    const acceptAvoid = (hit: Hit<AvoidEntry>) => {
+      const finding = avoidFinding(state, text, hit, kind);
+      if (!finding) return undefined;
+      matched.push(finding);
+      return hit;
+    };
+    for (let index = 0; index < tokens.length;) {
+      matched.length = 0;
+      const hit = longest(
+        text,
+        tokens,
+        index,
+        state.avoidLimit,
+        avoidGap,
+        findAvoid,
+        acceptAvoid,
+        state.avoidPrefixes,
+      );
+      const finding = hit ? matched.pop() : undefined;
+      if (!hit || !finding) {
+        index++;
+        continue;
+      }
+      findings.push(finding);
+      index = hit.next;
     }
-    findings.push(finding);
-    index = hit.next;
   }
   const label = labelFinding(state, text, kind, tokens, findings, accept);
   if (!label?.fix) return label ? [...findings, label] : findings;
@@ -344,6 +363,7 @@ function labelFinding(
       textGap,
       (key) => findTerm(state, key),
       accept,
+      state.termPrefixes,
     );
     if (!hit) {
       index++;
@@ -398,7 +418,16 @@ function checkIdentifier(state: MatcherState, text: string): Finding[] {
       : undefined;
   };
   for (let index = 0; index < words.length;) {
-    const hit = longest(text, words, index, state.termLimit, anyGap, spelled);
+    const hit = longest(
+      text,
+      words,
+      index,
+      state.termLimit,
+      anyGap,
+      spelled,
+      undefined,
+      state.termPrefixes,
+    );
     if (!hit) {
       index++;
       continue;
@@ -432,8 +461,15 @@ function checkIdentifier(state: MatcherState, text: string): Finding[] {
   }
   if (!state.options.identifierAvoid) return findings;
   for (let index = 0; index < words.length;) {
-    const hit = longest(text, words, index, state.avoidLimit, anyGap, (key) =>
-      lookup(state.avoids, key),
+    const hit = longest(
+      text,
+      words,
+      index,
+      state.avoidLimit,
+      anyGap,
+      (key) => lookup(state.avoids, key),
+      undefined,
+      state.avoidPrefixes,
     );
     if (!hit) {
       index++;

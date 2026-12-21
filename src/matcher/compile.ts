@@ -29,6 +29,10 @@ export interface MatcherState {
   dotted: Set<string>;
   termLimit: number;
   avoidLimit: number;
+  /** Every non-empty prefix of any matchable term, abbreviation, verb or stem key (including inflections). */
+  termPrefixes: Set<string>;
+  /** Every non-empty prefix of any matchable avoid key (including plurals). */
+  avoidPrefixes: Set<string>;
 }
 
 /** The corpus's terms and abbreviations by key, and the most words any of them has. */
@@ -104,6 +108,63 @@ function compileAvoids(
   return { avoids, maxAvoidWords };
 }
 
+function addPrefixes(set: Set<string>, key: string) {
+  for (let len = 1; len <= key.length; len++) set.add(key.slice(0, len));
+}
+
+function buildTermPrefixes(
+  terms: ReadonlyMap<string, Entry>,
+  abbrs: ReadonlyMap<string, Entry>,
+  verbs: ReadonlyMap<string, Entry>,
+  stems: ReadonlyMap<string, Entry>,
+): Set<string> {
+  const prefixes = new Set<string>();
+  for (const key of terms.keys()) {
+    addPrefixes(prefixes, key);
+    prefixes.add(`${key}s`);
+    prefixes.add(`${key}e`);
+    prefixes.add(`${key}es`);
+  }
+  for (const key of abbrs.keys()) {
+    addPrefixes(prefixes, key);
+    prefixes.add(`${key}s`);
+    prefixes.add(`${key}e`);
+    prefixes.add(`${key}es`);
+  }
+  for (const key of verbs.keys()) {
+    prefixes.add(`${key}d`);
+    prefixes.add(`${key}e`);
+    prefixes.add(`${key}ed`);
+    prefixes.add(`${key}i`);
+    prefixes.add(`${key}in`);
+    prefixes.add(`${key}ing`);
+    if (key.endsWith("e")) {
+      const base = key.slice(0, -1);
+      prefixes.add(`${base}i`);
+      prefixes.add(`${base}in`);
+      prefixes.add(`${base}ing`);
+    }
+  }
+  for (const key of stems.keys()) {
+    addPrefixes(prefixes, key);
+    prefixes.add(`${key}s`);
+    prefixes.add(`${key}e`);
+    prefixes.add(`${key}ed`);
+  }
+  return prefixes;
+}
+
+function buildAvoidPrefixes(avoids: ReadonlyMap<string, AvoidEntry>): Set<string> {
+  const prefixes = new Set<string>();
+  for (const key of avoids.keys()) {
+    addPrefixes(prefixes, key);
+    prefixes.add(`${key}s`);
+    prefixes.add(`${key}e`);
+    prefixes.add(`${key}es`);
+  }
+  return prefixes;
+}
+
 export function compile(corpus: Corpus, options: MatcherOptions): MatcherState {
   const { terms, abbrs, keep, maxWords } = compileTerms(corpus);
   // Only words take `ed` and `ing`: an exact term is a name, and a term with symbols, such as `C#`, takes no ending.
@@ -140,5 +201,7 @@ export function compile(corpus: Corpus, options: MatcherOptions): MatcherState {
     dotted,
     termLimit: maxWords + 1,
     avoidLimit: maxAvoidWords + 1,
+    termPrefixes: buildTermPrefixes(terms, abbrs, verbs, stems),
+    avoidPrefixes: buildAvoidPrefixes(avoids),
   };
 }
