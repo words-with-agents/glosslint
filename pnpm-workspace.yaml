@@ -11,7 +11,7 @@ minimumReleaseAgeExclude:
   # vite-doctor checks the docs app (docs/check:doctor); words-with-agents publishes it.
   - vite-doctor
   # The output layer glosslint shares with Doctor; words-with-agents publishes it.
-  - readerly@0.1.0
+  - readerly@0.3.0
 
 allowBuilds:
   esbuild: true

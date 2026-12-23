@@ -170,8 +170,8 @@ importers:
         specifier: ^7.1.1
         version: 7.1.1
       readerly:
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.3.0
+        version: 0.3.0
       scule:
         specifier: ^1.3.0
         version: 1.3.0
@@ -8912,6 +8912,10 @@ packages:
 
   readerly@0.1.0:
     resolution: {integrity: sha512-mjiQIDlsskRDkheZyWx3o8aGgaJGlp+WDDfQYM8EO03oKFl5bB8Hib5mm0ZcUDvm4eg9XD9HtMhSW3Z+ozV6IQ==}
+    engines: {node: '>=22.12.0'}
+
+  readerly@0.3.0:
+    resolution: {integrity: sha512-rGpa5Q1hJ2e8u3yow+5dsn6mS/m4ATq56tLv3qajDD6YMDZoIL+8PPGmWcbihgPRi+xvU0RkIQJ6LchgyMHNyg==}
     engines: {node: '>=22.12.0'}
 
   redis-errors@1.2.0:
@@ -20998,6 +21002,8 @@ snapshots:
   readdirp@5.1.1: {}
 
   readerly@0.1.0: {}
+
+  readerly@0.3.0: {}
 
   redis-errors@1.2.0: {}
 
