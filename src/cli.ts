@@ -9,7 +9,6 @@ import type { CheckOptions } from "./cli-check.ts";
 import type { ExportOptions } from "./cli-export.ts";
 import type { CliIo, CommandOptions, ConfigErrorLike } from "./cli-corpus.ts";
 import type { GlossaryProblem } from "./glossary.ts";
-import { createStyle } from "./style.ts";
 import type { Corpus, CorpusTestFailure, Finding } from "./types.ts";
 
 export { checkFileText, maskMarkdown } from "./check-text.ts";
@@ -83,7 +82,8 @@ function failureLines(failure: CorpusTestFailure): string[] {
 
 /** `glosslint test`: checks every term's good and bad examples. Exits 1 when one fails. */
 export async function runTest(options: CommandOptions, io: CliIo): Promise<number> {
-  const [{ count, loadCorpus, useColor }, { testCorpus }] = await Promise.all([
+  const [{ createStyle }, { count, loadCorpus, useColor }, { testCorpus }] = await Promise.all([
+    import("readerly/color"),
     import("./cli-corpus.ts"),
     import("./tools.ts"),
   ]);
@@ -215,7 +215,10 @@ async function printError(
   io: CliIo,
   color: boolean,
 ): Promise<void> {
-  const { tree } = await import("readerly/tree");
+  const [{ createStyle }, { tree }] = await Promise.all([
+    import("readerly/color"),
+    import("readerly/tree"),
+  ]);
   const branches: Array<[string, string]> = [];
   if (error.term && !error.why.includes(`"${error.term}"`)) branches.push(["term", error.term]);
   branches.push(["fix", error.fix]);
@@ -358,6 +361,7 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
       return 2;
     }
     // Anything else, such as a file it may not read, is one line on stderr, not a stack trace.
+    const { createStyle } = await import("readerly/color");
     const message = error instanceof Error ? error.message : String(error);
     const failed = createStyle(color)(["bold", "red"], `[${CLI_ERRORS.failed}]`);
     io.stderr(`${failed} ${message.split("\n")[0]}\n`);
