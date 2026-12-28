@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { loadCorpus } from "../../src/cli-corpus.ts";
 import { bikeDir, brokenDir, run } from "./run.ts";
 
@@ -142,5 +142,17 @@ describe("corpus module errors", () => {
   it("exits 2 when --corpus names no file", async () => {
     const { stderr } = await run(["--corpus", "missing.ts"]);
     expect(stderr).toContain('[GLOSSLINT_C009] The corpus module "missing.ts" does not exist.');
+  });
+});
+
+describe("glosslint --help", () => {
+  it("names the bundled presets under --corpus", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      await run(["--help"]);
+      expect(info.mock.calls.flat().join("\n")).toContain("glosslint/presets/tech");
+    } finally {
+      info.mockRestore();
+    }
   });
 });

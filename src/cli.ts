@@ -255,7 +255,7 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
   let run: (() => Promise<number>) | undefined;
   let color = io.color ?? false;
   const corpusOption =
-    "Module or package whose default export is a corpus, instead of a glossary file";
+    "Module or package whose default export is a corpus, such as glosslint/presets/tech, instead of a glossary file";
   const glossaryOption = `Glossary file (default: ${DEFAULT_GLOSSARY})`;
   const colorOption = "Color the output (default: when writing to a terminal)";
 
