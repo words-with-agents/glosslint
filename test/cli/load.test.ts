@@ -1,9 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { join, sep } from "node:path";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { loadCorpus } from "../../src/cli-corpus.ts";
 import { bikeDir, glossaryDir, namedCorpusDir, run } from "./run.ts";
+
+vi.mock(import("node:fs"), async (original) => {
+  const fs = await original();
+  return { ...fs, existsSync: vi.fn(fs.existsSync) };
+});
 
 const terms = async (cwd: string, options?: { corpus?: string; glossary?: string }) =>
   (await loadCorpus(cwd, options)).corpus.terms.map((term) => term.term);
@@ -99,14 +104,21 @@ describe("loading the corpus", () => {
   it.each([
     ["pnpm-workspace.yaml", "packages: [docs, bikes]\n"],
     ["package.json", JSON.stringify({ workspaces: ["docs", "bikes"] })],
+    ["package.json", "{}"],
     [".git", "gitdir: .worktree"],
   ])("keeps Covers relative to the project marked by %s", async (marker, content) => {
     const dir = mkdtempSync(join(tmpdir(), "glosslint-covers-"));
+    const { existsSync: exists } = await vi.importActual<typeof import("node:fs")>("node:fs");
+    // The test runner's temporary directory can itself be a Git checkout.
+    vi.mocked(existsSync).mockImplementation(
+      (path) =>
+        (path === dir || (typeof path === "string" && path.startsWith(dir + sep))) && exists(path),
+    );
     try {
       writeFileSync(join(dir, marker), content);
       const docs = join(dir, "docs");
       mkdirSync(join(docs, ".agents"), { recursive: true });
-      writeFileSync(join(docs, "package.json"), "{}");
+      if (content !== "{}") writeFileSync(join(docs, "package.json"), "{}");
       writeFileSync(join(docs, ".agents", "glossary.md"), "# Glossary\n\n## Station\n");
       mkdirSync(join(dir, "bikes", ".agents"), { recursive: true });
       writeFileSync(
@@ -120,6 +132,7 @@ describe("loading the corpus", () => {
         expect(result.stdout).toContain("Rider");
       }
     } finally {
+      vi.mocked(existsSync).mockReset();
       rmSync(dir, { force: true, recursive: true });
     }
   });

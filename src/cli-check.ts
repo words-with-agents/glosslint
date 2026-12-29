@@ -305,23 +305,24 @@ export async function runCheck(
 }
 
 function firstCheckRoot(cwd: string): string {
-  let nearestPackage: string | undefined;
-  let glossaryRoot: string | undefined;
+  let foundPackage = false;
+  let root = cwd;
   for (let folder = cwd; ; folder = dirname(folder)) {
-    if (existsSync(join(folder, DEFAULT_GLOSSARY))) glossaryRoot = folder;
+    if (existsSync(join(folder, DEFAULT_GLOSSARY))) root = folder;
     // Covers paths are relative to the project, even inside a package with its own glossary.
     if ([".git", "pnpm-workspace.yaml"].some((file) => existsSync(join(folder, file))))
       return folder;
     const manifest = join(folder, "package.json");
     if (existsSync(manifest)) {
-      nearestPackage ??= folder;
+      if (!foundPackage) root = folder;
+      foundPackage = true;
       try {
         if (JSON.parse(readFileSync(manifest, "utf8"))?.workspaces) return folder;
       } catch {
         // An unreadable manifest cannot establish a workspace boundary.
       }
     }
-    if (folder === dirname(folder)) return glossaryRoot ?? nearestPackage ?? cwd;
+    if (folder === dirname(folder)) return root;
   }
 }
 
