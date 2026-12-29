@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { defineCorpus } from "../../src/corpus.ts";
 import { classify, kindOf } from "../../src/kind.ts";
 import { check, createMatcher } from "../../src/matcher.ts";
+import { atSentenceStart } from "../../src/matcher/forms.ts";
 import type { Casing, Finding, Term, TextKind } from "../../src/types.ts";
 import { bike, bikeTerms } from "./bike.ts";
 
@@ -966,6 +967,29 @@ describe("sentence starts and replacements", () => {
     expect(hits("{count} day | day pass for {count} days", "sentence")).toEqual([
       "CASE day pass -> Day pass",
     ]);
+  });
+
+  it.each([
+    ["  \u201c(*day pass", "Day pass"],
+    ["- \u2022 day pass", "Day pass"],
+    ["Ride home.\u201d)\n  \u00ab*day pass", "Day pass"],
+    ["Ride \u{1F6B2}! day pass", "Day pass"],
+    ["Ride home | (day pass", "Day pass"],
+    ["Ride home |x Day pass", "day pass"],
+    ["Ride home.x Day pass", "day pass"],
+    ["Ride home.-Day pass", "day pass"],
+    ["Ride home, \u201cDay pass", "day pass"],
+    ["Ride home\n\nDay pass", "day pass"],
+  ])("reads the marks before a term: %j", (text, replace) => {
+    const written = text.slice(-"day pass".length);
+    expect(hits(text, "sentence")).toEqual([`CASE ${written} -> ${replace}`]);
+  });
+
+  it("reads back from a term only to the word before it", () => {
+    const text = 'ride home (now) "or later" '.repeat(40_000);
+    const starts = Array.from({ length: 20_000 }, (_, index) => text.length - index * 27);
+    // Reading the text from its start for each term would take minutes, past the test's timeout.
+    expect(starts.filter((start) => atSentenceStart(text, start, new Set()))).toEqual([]);
   });
 
   it("a replacement ending in a period takes the sentence's own period", () => {

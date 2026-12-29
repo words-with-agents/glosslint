@@ -160,16 +160,24 @@ export function withSuffix(replace: string, suffix: string, abbr: boolean): stri
 /** Words whose period ends the word, not the sentence, beside those the corpus writes with one, such as `hrs.`. */
 export const DOTTED_WORDS = ["e.g.", "i.e.", "vs.", "approx.", "incl.", "excl.", "avg.", "no."];
 
+// Each pattern looks behind the term, so a hit reads back to the previous word, not to the start of the text.
+const OPENS_TEXT = /(?<=^[\s\p{Ps}\p{Pi}"'*_•-]*)/uy;
+// Each plural form after `|` ("{count} day | {count} days") starts again.
+const OPENS_PLURAL = /(?<=\|\s*[\p{Ps}\p{Pi}"'*_]*)/uy;
+const AFTER_STOP = /(?<=(\S*)([.!?:])["'\p{Pf}\p{Pe}]*\s+[\p{Ps}\p{Pi}"'*_]*)/uy;
+
+function execAt(pattern: RegExp, text: string, index: number): RegExpExecArray | null {
+  pattern.lastIndex = index;
+  return pattern.exec(text);
+}
+
 /**
  * Whether a term at `start` begins a sentence. After a colon, either case is right, so the writer's
  * first letter decides. A period after a word in `dotted`, such as `hrs.`, ends no sentence.
  */
 export function atSentenceStart(text: string, start: number, dotted: ReadonlySet<string>): boolean {
-  const before = text.slice(0, start);
-  if (/^[\s\p{Ps}\p{Pi}"'*_•-]*$/u.test(before)) return true;
-  // Each plural form after `|` ("{count} day | {count} days") starts again.
-  if (/\|\s*[\p{Ps}\p{Pi}"'*_]*$/u.test(before)) return true;
-  const end = /(\S*)([.!?:])["'\p{Pf}\p{Pe}]*\s+[\p{Ps}\p{Pi}"'*_]*$/u.exec(before);
+  if (execAt(OPENS_TEXT, text, start) || execAt(OPENS_PLURAL, text, start)) return true;
+  const end = execAt(AFTER_STOP, text, start);
   if (!end) return false;
   if (end[2] === ":") return isUpper(text.charAt(start));
   return !(end[2] === "." && dotted.has(`${end[1]!.toLowerCase()}.`));
