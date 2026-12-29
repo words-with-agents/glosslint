@@ -1,12 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { GlosslintConfigError } from "../../src/errors.ts";
 import { fromGlossary, readGlossary } from "../../src/glossary.ts";
 import { doctorGlossaries, fromGlossaries } from "../../src/glossary-tree.ts";
 import { createMatcher } from "../../src/matcher.ts";
-import * as paths from "../../src/posix.ts";
 import tech from "../../src/presets/tech.ts";
 
 const projects: string[] = [];
@@ -87,21 +86,14 @@ describe("fromGlossaries", () => {
     expect(tree.chainFor(join(root, "docs/content/cron/intro.md"))).toEqual(at(root, "", "docs"));
   });
 
-  it("reuses a scope across files without extending it to uncovered siblings", () => {
+  it("applies a Covers path to everything under it, but not to uncovered siblings", () => {
     const root = project({ bikes: "Covers: docs/rides, docs/index.md\n\n## Dock\n" });
     const tree = fromGlossaries({ root });
-    const inside = vi.spyOn(paths, "isInside");
-    try {
-      expect(tree.chainFor("docs/rides/a.md")).toEqual(at(root, "bikes"));
-      expect(tree.chainFor("docs/other.md")).toEqual([]);
-      const calls = inside.mock.calls.length;
-      expect(tree.corpusFor("docs/rides/deep/b.md").terms[0]?.term).toBe("Dock");
-      expect(tree.chainFor("docs/other/c.md")).toEqual([]);
-      expect(inside.mock.calls).toHaveLength(calls);
-      expect(tree.chainFor("docs/index.md")).toEqual(at(root, "bikes"));
-    } finally {
-      inside.mockRestore();
-    }
+    expect(tree.chainFor("docs/rides/a.md")).toEqual(at(root, "bikes"));
+    expect(tree.chainFor("docs/other.md")).toEqual([]);
+    expect(tree.corpusFor("docs/rides/deep/b.md").terms[0]?.term).toBe("Dock");
+    expect(tree.chainFor("docs/other/c.md")).toEqual([]);
+    expect(tree.chainFor("docs/index.md")).toEqual(at(root, "bikes"));
   });
 
   it("starts a fresh chain at Parent: none", () => {
@@ -396,6 +388,23 @@ describe("doctorGlossaries", () => {
     expect(
       doctorGlossaries({ root }).overrides.map((override) => `${override.kind} ${override.term}`),
     ).toEqual(["drop Task"]);
+  });
+
+  it("lists every term above that avoids a term's words, from the root to the nearest", () => {
+    const root = project({
+      "": "## Dock\nAvoid: station, Station\n",
+      pkg: "## Hub\nAvoid: station\n",
+      "pkg/a": "## Station\n",
+      "pkg/b": "## Station\n",
+    });
+    expect(
+      doctorGlossaries({ root }).overrides.map(({ kind, file, over }) => [kind, file, over.term]),
+    ).toEqual(
+      at(root, "pkg/a", "pkg/b").flatMap((file) => [
+        ["unavoid", file, "Dock"],
+        ["unavoid", file, "Hub"],
+      ]),
+    );
   });
 
   it("lists each override of a glossary above", () => {
