@@ -274,7 +274,10 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
     .option("--update-baseline [file]", "Write the findings to the baseline and exit 0")
     .option("--color", colorOption)
     .action((paths: string[], options: CheckOptions) => {
-      run = async () => (await import("./cli-check.ts")).runCheck(paths, options, io);
+      run = async () => {
+        const { runCheck, runFirstCheck } = await import("./cli-check.ts");
+        return argv.length === 0 ? runFirstCheck(io) : runCheck(paths, options, io);
+      };
     });
 
   cli

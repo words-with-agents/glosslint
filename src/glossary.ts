@@ -96,6 +96,7 @@ export function loadGlossary(file: string): { corpus: Corpus; layer: GlossaryLay
       : "";
   throw new GlosslintConfigError({
     code: first!.code,
+    file,
     why: `${displayPath(file)}:${first!.line}: ${first!.why}`,
     fix: `${first!.fix}${more}`,
     ...(first!.term === undefined ? {} : { term: first!.term }),

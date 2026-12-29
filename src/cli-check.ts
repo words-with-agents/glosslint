@@ -7,17 +7,27 @@ import {
   writeFileSync,
 } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { escapePath, glob, isDynamicPattern } from "tinyglobby";
 import { applyBaseline, parseBaseline, stringifyBaseline, toBaseline } from "./baseline.ts";
 import type { Baseline } from "./baseline.ts";
 import { checkFileText, fixFileText } from "./check-text.ts";
-import { count, displayPath, loadCorpus, usage, useColor } from "./cli-corpus.ts";
+import {
+  CLI_ERRORS,
+  CliError,
+  count,
+  displayPath,
+  loadCorpus,
+  usage,
+  useColor,
+} from "./cli-corpus.ts";
 import type { CliIo, CommandOptions, LoadedCorpus } from "./cli-corpus.ts";
 import { formatFindings, formatFixed, toJson } from "./format.ts";
+import { GlosslintConfigError } from "./errors.ts";
+import { DEFAULT_GLOSSARY } from "./glossary.ts";
 import { createMatcher } from "./matcher.ts";
 import { toPosix } from "./posix.ts";
-import type { CliFinding } from "./types.ts";
+import type { CliFinding, Corpus } from "./types.ts";
 
 const DEFAULT_EXTENSIONS = ["md", "mdx", "txt"];
 /** Not `glossary.md`, so no folder's glossary lookup can read it. */
@@ -49,7 +59,7 @@ function sameFile(file: BigIntStats, path: string): boolean {
 export async function collectFiles(
   paths: readonly string[],
   cwd: string,
-  loaded: LoadedCorpus,
+  loaded?: LoadedCorpus,
   extensions: readonly string[] = DEFAULT_EXTENSIONS,
 ): Promise<string[]> {
   const files = new Set<string>();
@@ -79,7 +89,7 @@ export async function collectFiles(
     }))
       files.add(resolve(file));
   // The glossary names every avoid word, so checking it would only report the glossary itself.
-  if (loaded.from === "glossary") {
+  if (loaded?.from === "glossary") {
     const glossary = statSync(loaded.file, { bigint: true });
     for (const file of files) if (sameFile(glossary, file)) files.delete(file);
   }
@@ -133,13 +143,17 @@ function parseExtensions(ext: string | undefined): string[] {
 function groupFixes(files: readonly string[]) {
   const groups = new Map<string, number[]>();
   for (const [index, file] of files.entries()) {
-    const { dev, ino } = statSync(file, { bigint: true });
-    const key = `${dev}:${ino}`;
+    const key = fileIdentity(file);
     const group = groups.get(key);
     if (group) group.push(index);
     else groups.set(key, [index]);
   }
   return [...groups.values()];
+}
+
+function fileIdentity(file: string): string {
+  const { dev, ino } = statSync(file, { bigint: true });
+  return `${dev}:${ino}`;
 }
 
 export async function checkFiles(
@@ -149,6 +163,15 @@ export async function checkFiles(
   fix = false,
 ) {
   const matcher = createMatcher(loaded.corpus);
+  return { ...(await checkWithMatchers(files, cwd, () => matcher, fix)), matcher };
+}
+
+async function checkWithMatchers(
+  files: readonly string[],
+  cwd: string,
+  matcherFor: (file: string) => ReturnType<typeof createMatcher>,
+  fix: boolean,
+) {
   const perFile: Array<{ findings: CliFinding[]; fixed: number }> = Array.from({
     length: files.length,
   });
@@ -158,6 +181,7 @@ export async function checkFiles(
   const processFile = async (index: number) => {
     if (failed) return;
     const file = files[index]!;
+    const matcher = matcherFor(file);
     const extension = extname(file).toLowerCase();
     const text = await readFile(file, "utf8");
     const shown = displayPath(cwd, file);
@@ -198,7 +222,7 @@ export async function checkFiles(
       fixedFiles++;
     }
   }
-  return { findings, fixed, fixedFiles, matcher };
+  return { findings, fixed, fixedFiles };
 }
 
 /**
@@ -277,5 +301,70 @@ export async function runCheck(
         `Baseline: ${count(baselined.suppressed, "finding")} suppressed, ${baselined.stale} no longer occur${baselined.stale > 0 ? " (run --update-baseline with the full original paths and the same baseline file to shrink it)" : ""}.\n`,
       );
   }
+  return findings.length > 0 ? 1 : 0;
+}
+
+function firstCheckRoot(cwd: string): string {
+  let nearestPackage: string | undefined;
+  let glossaryRoot: string | undefined;
+  for (let folder = cwd; ; folder = dirname(folder)) {
+    if (existsSync(join(folder, DEFAULT_GLOSSARY))) glossaryRoot = folder;
+    if (existsSync(join(folder, "package.json"))) nearestPackage ??= folder;
+    if ([".git", "pnpm-workspace.yaml"].some((file) => existsSync(join(folder, file))))
+      return glossaryRoot ?? nearestPackage ?? folder;
+    if (folder === dirname(folder)) return glossaryRoot ?? nearestPackage ?? cwd;
+  }
+}
+
+export async function runFirstCheck(io: CliIo): Promise<number> {
+  const { fromGlossaries } = await import("./glossary-tree.ts");
+  const tree = (() => {
+    try {
+      return fromGlossaries({ root: firstCheckRoot(io.cwd) });
+    } catch (error) {
+      if (!(error instanceof GlosslintConfigError)) throw error;
+      if (error.code === CLI_ERRORS.noCorpus)
+        throw new CliError({
+          code: error.code,
+          why: `No glossary at ${DEFAULT_GLOSSARY} or in the project.`,
+          fix: `Create ${DEFAULT_GLOSSARY} with a \`# Glossary\` heading and a \`## Term\` section per term, then run npx glosslint check .`,
+        });
+      const file = error.file ? displayPath(io.cwd, error.file) : DEFAULT_GLOSSARY;
+      const path =
+        file === DEFAULT_GLOSSARY ? "" : ` --glossary '${file.replaceAll("'", "'\\''")}'`;
+      throw new CliError({
+        code: error.code,
+        why: error.why,
+        fix: `Run npx glosslint doctor${path} to see how to fix the glossary.`,
+        ...(error.term === undefined ? {} : { term: error.term }),
+      });
+    }
+  })();
+  const glossaries = new Set(tree.files.map(fileIdentity));
+  const files = (await collectFiles([], io.cwd)).filter(
+    (file) => tree.chainFor(file).length && !glossaries.has(fileIdentity(file)),
+  );
+  if (!files.length)
+    throw usage(
+      "No Markdown or text files covered by a glossary.",
+      "Add a file next to the glossary's .agents folder, then run npx glosslint check . there.",
+    );
+  const matchers = new Map<Corpus, ReturnType<typeof createMatcher>>();
+  const { findings } = await checkWithMatchers(
+    files,
+    io.cwd,
+    (file) => {
+      const corpus = tree.corpusFor(file);
+      let matcher = matchers.get(corpus);
+      if (!matcher) {
+        matcher = createMatcher(corpus);
+        matchers.set(corpus, matcher);
+      }
+      return matcher;
+    },
+    false,
+  );
+  io.stdout(`${formatFindings(findings, { color: useColor({}, io), files: files.length })}
+`);
   return findings.length > 0 ? 1 : 0;
 }

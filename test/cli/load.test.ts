@@ -96,8 +96,41 @@ describe("loading the corpus", () => {
     });
   });
 
+  it("uses each workspace package's glossary on a bare check, including from a subfolder", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-workspace-"));
+    try {
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }));
+      for (const [name, term] of [
+        ["bikes", "Rider"],
+        ["trains", "Passenger"],
+      ]) {
+        const pkg = join(dir, "packages", name!);
+        mkdirSync(join(pkg, ".agents"), { recursive: true });
+        mkdirSync(join(pkg, "docs"));
+        writeFileSync(
+          join(pkg, ".agents", "glossary.md"),
+          `# Glossary\n\n## ${term}\nAvoid: customer\n`,
+        );
+        writeFileSync(join(pkg, "docs", "README.md"), "# Help a customer");
+      }
+      const root = await run([], dir);
+      expect(root.code, root.stderr).toBe(1);
+      expect(root.stdout).toContain("packages/bikes/docs/README.md");
+      expect(root.stdout).toContain("packages/trains/docs/README.md");
+      expect(root.stdout).toContain("Rider");
+      expect(root.stdout).toContain("Passenger");
+
+      const nested = await run([], join(dir, "packages", "bikes", "docs"));
+      expect(nested.code, nested.stderr).toBe(1);
+      expect(nested.stdout).toContain("Rider");
+      expect(nested.stdout).toContain("1 file");
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
   it("exits 2 with GLOSSLINT_C009 when there is no glossary", async () => {
-    for (const args of [[], ["test"], ["print"], ["explain", "dock"]]) {
+    for (const args of [["check"], ["test"], ["print"], ["explain", "dock"]]) {
       expect(await run(args, join(glossaryDir, "docs"))).toEqual({
         code: 2,
         stdout: "",
