@@ -305,7 +305,6 @@ export async function runCheck(
 }
 
 function firstCheckRoot(cwd: string): string {
-  let foundPackage = false;
   let root = cwd;
   for (let folder = cwd; ; folder = dirname(folder)) {
     if (existsSync(join(folder, DEFAULT_GLOSSARY))) root = folder;
@@ -314,8 +313,7 @@ function firstCheckRoot(cwd: string): string {
       return folder;
     const manifest = join(folder, "package.json");
     if (existsSync(manifest)) {
-      if (!foundPackage) root = folder;
-      foundPackage = true;
+      root = folder;
       try {
         if (JSON.parse(readFileSync(manifest, "utf8"))?.workspaces) return folder;
       } catch {

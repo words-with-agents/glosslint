@@ -118,7 +118,7 @@ describe("loading the corpus", () => {
       writeFileSync(join(dir, marker), content);
       const docs = join(dir, "docs");
       mkdirSync(join(docs, ".agents"), { recursive: true });
-      if (content !== "{}") writeFileSync(join(docs, "package.json"), "{}");
+      writeFileSync(join(docs, "package.json"), "{}");
       writeFileSync(join(docs, ".agents", "glossary.md"), "# Glossary\n\n## Station\n");
       mkdirSync(join(dir, "bikes", ".agents"), { recursive: true });
       writeFileSync(
