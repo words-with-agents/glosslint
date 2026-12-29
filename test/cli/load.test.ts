@@ -1,9 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { join, sep } from "node:path";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { loadCorpus } from "../../src/cli-corpus.ts";
 import { bikeDir, glossaryDir, namedCorpusDir, run } from "./run.ts";
+
+vi.mock(import("node:fs"), async (original) => {
+  const fs = await original();
+  return { ...fs, existsSync: vi.fn(fs.existsSync) };
+});
 
 const terms = async (cwd: string, options?: { corpus?: string; glossary?: string }) =>
   (await loadCorpus(cwd, options)).corpus.terms.map((term) => term.term);
@@ -96,8 +101,77 @@ describe("loading the corpus", () => {
     });
   });
 
+  it.each([
+    ["pnpm-workspace.yaml", "packages: [docs, bikes]\n"],
+    ["package.json", JSON.stringify({ workspaces: ["docs", "bikes"] })],
+    ["package.json", "{}"],
+    [".git", "gitdir: .worktree"],
+  ])("keeps Covers relative to the project marked by %s", async (marker, content) => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-covers-"));
+    const { existsSync: exists } = await vi.importActual<typeof import("node:fs")>("node:fs");
+    // The test runner's temporary directory can itself be a Git checkout.
+    vi.mocked(existsSync).mockImplementation(
+      (path) =>
+        (path === dir || (typeof path === "string" && path.startsWith(dir + sep))) && exists(path),
+    );
+    try {
+      writeFileSync(join(dir, marker), content);
+      const docs = join(dir, "docs");
+      mkdirSync(join(docs, ".agents"), { recursive: true });
+      writeFileSync(join(docs, "package.json"), "{}");
+      writeFileSync(join(docs, ".agents", "glossary.md"), "# Glossary\n\n## Station\n");
+      mkdirSync(join(dir, "bikes", ".agents"), { recursive: true });
+      writeFileSync(
+        join(dir, "bikes", ".agents", "glossary.md"),
+        "# Glossary\nCovers: docs\n\n## Rider\nAvoid: customer\n",
+      );
+      writeFileSync(join(docs, "README.md"), "Help a customer");
+      for (const cwd of [dir, docs]) {
+        const result = await run([], cwd);
+        expect(result.code, result.stderr).toBe(1);
+        expect(result.stdout).toContain("Rider");
+      }
+    } finally {
+      vi.mocked(existsSync).mockReset();
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("uses each workspace package's glossary on a bare check, including from a subfolder", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-workspace-"));
+    try {
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }));
+      for (const [name, term] of [
+        ["bikes", "Rider"],
+        ["trains", "Passenger"],
+      ]) {
+        const pkg = join(dir, "packages", name!);
+        mkdirSync(join(pkg, ".agents"), { recursive: true });
+        mkdirSync(join(pkg, "docs"));
+        writeFileSync(
+          join(pkg, ".agents", "glossary.md"),
+          `# Glossary\n\n## ${term}\nAvoid: customer\n`,
+        );
+        writeFileSync(join(pkg, "docs", "README.md"), "# Help a customer");
+      }
+      const root = await run([], dir);
+      expect(root.code, root.stderr).toBe(1);
+      expect(root.stdout).toContain("packages/bikes/docs/README.md");
+      expect(root.stdout).toContain("packages/trains/docs/README.md");
+      expect(root.stdout).toContain("Rider");
+      expect(root.stdout).toContain("Passenger");
+
+      const nested = await run([], join(dir, "packages", "bikes", "docs"));
+      expect(nested.code, nested.stderr).toBe(1);
+      expect(nested.stdout).toContain("Rider");
+      expect(nested.stdout).toContain("1 file");
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
   it("exits 2 with GLOSSLINT_C009 when there is no glossary", async () => {
-    for (const args of [[], ["test"], ["print"], ["explain", "dock"]]) {
+    for (const args of [["check"], ["test"], ["print"], ["explain", "dock"]]) {
       expect(await run(args, join(glossaryDir, "docs"))).toEqual({
         code: 2,
         stdout: "",
