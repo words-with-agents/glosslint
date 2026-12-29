@@ -127,6 +127,80 @@ describe("mergeX18nGlossary", () => {
     ]);
   });
 
+  it("resolves an alias to the nearest anchor of its name before it", () => {
+    const source = `- term: Jetty
+  translations:
+    fr: &word quai
+- term: Dock
+  translations:
+    fr: *word
+- term: Pier
+  translations:
+    fr: &word ponton
+- term: Wharf
+  translations:
+    fr: *word
+`;
+    const result = mergeX18nGlossary(source, [
+      { term: "Dock", translations: { fr: "bassin" } },
+      { term: "Wharf", translations: { fr: "bassin" } },
+    ]);
+    expect(result.text).toBe(source);
+    expect(result.conflicts).toEqual([
+      { term: "Dock", locale: "fr", kept: "quai", dropped: "bassin" },
+      { term: "Wharf", locale: "fr", kept: "ponton", dropped: "bassin" },
+    ]);
+  });
+
+  // Each field holds the anchor `word`, and the merge writes over it after an alias has been resolved.
+  it.each([
+    ["a list", "note: &word [quay]", { note: "At sea." }],
+    ["an anchor inside a map", "note: { fr: &word quay }", { note: "At sea." }],
+    ["a scalar replaced by a list", "forms:\n    fr: &word quay", { forms: { fr: ["quais"] } }],
+  ])("resolves an alias again after the merge replaces its anchor: %s", (_, field, change) => {
+    const source = `- term: Jetty
+  translations:
+    fr: &word quai
+- term: Dock
+  translations:
+    fr: *word
+- term: Pier
+  ${field}
+- term: Wharf
+  translations:
+    fr: *word
+`;
+    const result = mergeX18nGlossary(source, [
+      { term: "Dock", translations: { fr: "quai" } },
+      { term: "Pier", ...change },
+      { term: "Wharf", translations: { fr: "bassin" } },
+    ]);
+    expect(result.conflicts).toEqual([
+      { term: "Wharf", locale: "fr", kept: "quai", dropped: "bassin" },
+    ]);
+  });
+
+  it("reads the new value of an anchored scalar the merge edits", () => {
+    const source = `- term: Jetty
+  note: &word quai
+- term: Dock
+  translations:
+    fr: *word
+- term: Wharf
+  translations:
+    fr: *word
+`;
+    const result = mergeX18nGlossary(source, [
+      { term: "Dock", translations: { fr: "quai" } },
+      { term: "Jetty", note: "ponton" },
+      { term: "Wharf", translations: { fr: "quai" } },
+    ]);
+    expect(result.text).toBe(source.replace("&word quai", "&word ponton"));
+    expect(result.conflicts).toEqual([
+      { term: "Wharf", locale: "fr", kept: "ponton", dropped: "quai" },
+    ]);
+  });
+
   it("does not mark an entry the file translates as doNotTranslate, and changes nothing a second time", () => {
     const entries = [
       { term: "Nuxt", doNotTranslate: true },
