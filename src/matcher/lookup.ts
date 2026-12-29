@@ -1,7 +1,10 @@
 // Finds corpus keys in a run of words, as written or inflected.
 import type { CaseMode, Term } from "../types.ts";
-import { isUpper, splitWords } from "../words.ts";
+import { isUpper, splitWords, type WordSet } from "../words.ts";
 import { ALNUM, isAllCaps, upperFirst } from "./forms.ts";
+
+/** The part of a `Map` that lookups read, so two maps can be read as one. */
+export type Table<T> = Pick<ReadonlyMap<string, T>, "get" | "size">;
 
 export interface Entry {
   term: Term;
@@ -57,7 +60,7 @@ export interface Word {
 }
 
 /** Finds a key in `map`, as written or as a plural ending in `s` or `es`. */
-export function lookup<T>(map: ReadonlyMap<string, T>, key: string): Found<T> | undefined {
+export function lookup<T>(map: Table<T>, key: string): Found<T> | undefined {
   const exact = map.get(key);
   if (exact) return { value: exact, suffix: 0 };
   if (key.length > 2 && key.endsWith("s")) {
@@ -74,11 +77,7 @@ export function lookup<T>(map: ReadonlyMap<string, T>, key: string): Found<T> | 
  * `ing`, from `verbs`; and the stem forms of a term that ends in `ing`, so `prerendered` and
  * `prerenders` find Prerendering, from `stems`. A doubled consonant, as in `shipped`, is not read.
  */
-export function inflected<T>(
-  verbs: ReadonlyMap<string, T>,
-  stems: ReadonlyMap<string, T>,
-  key: string,
-): Found<T> | undefined {
+export function inflected<T>(verbs: Table<T>, stems: Table<T>, key: string): Found<T> | undefined {
   if (key.length < 3 || (verbs.size === 0 && stems.size === 0)) return undefined;
   if (verbs.size > 0) {
     if (key.length >= 5 && key.endsWith("ing")) {
@@ -147,7 +146,7 @@ export function longest<T>(
   gap: (between: string) => boolean,
   find: (key: string) => Found<T> | ReadonlyArray<Found<T> | undefined> | undefined,
   accept: (hit: Hit<T>) => Hit<T> | undefined = (hit) => hit,
-  prefixes?: ReadonlySet<string>,
+  prefixes?: WordSet,
 ): Hit<T> | undefined {
   const first = words[index]!.key;
   if (prefixes && !prefixes.has(first)) return undefined;

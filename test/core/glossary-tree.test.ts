@@ -235,6 +235,119 @@ describe("fromGlossaries", () => {
     expect(terms).toHaveLength(tech.terms.length + 1);
   });
 
+  it.each([
+    [
+      "new terms beside inherited ones",
+      "## Dock\nAvoid: rack\n",
+      "## Station\nAvoid: hub\n",
+      "The hub has a rack",
+      ['Use "station" instead of "hub".', 'Use "dock" instead of "rack".'],
+    ],
+    [
+      "an abbreviation above taken by a nearer term",
+      "## Human Help (HR.)\n\n## Dock\nCase: context\n",
+      "## Hire Room (HR)\n",
+      "Ask HR. Dock the bike",
+      [],
+    ],
+    [
+      "an avoid word above that a nearer term avoids too",
+      "## Dock\nAvoid: rack\n",
+      "## Stand\nAvoid: rack\n",
+      "The rack",
+      ['Use "stand" instead of "rack".'],
+    ],
+    [
+      "an avoid word above that is a form of a nearer term",
+      "## Static Page\nAvoid: pre-rendered\n",
+      "## Prerendering\n",
+      "It is pre-rendered",
+      ['"pre-rendered" is spelled "prerendered".'],
+    ],
+    [
+      "a nearer avoid word that is a form of a term above",
+      "## Prerendering\n",
+      "## Static Page\nAvoid: pre-rendered\n",
+      "It is pre-rendered",
+      ['"pre-rendered" is spelled "prerendered".'],
+    ],
+    [
+      "a period above that a nearer avoid word leaves out",
+      "## Hour\nAvoid: hrs.\n\n## Dock\nCase: context\n",
+      "## Time\nAvoid: hrs\n",
+      "It takes hrs. Dock the bike",
+      ['Use "time" instead of "hrs".'],
+    ],
+    [
+      "a period above that ends no sentence",
+      "## Hour\nAvoid: hrs.\n\n## Dock\nCase: context\n",
+      "## Day\n",
+      "It takes hrs. Dock the bike",
+      ['Use "hour" instead of "hrs.".', '"Dock" is written "dock" in sentences.'],
+    ],
+    [
+      "a nearer Allow over an avoid word above",
+      "## Dock\nAvoid: rack\n",
+      "Allow: roof rack\n\n## Day\n",
+      "A roof rack, a rack",
+      ['Use "dock" instead of "rack".'],
+    ],
+    [
+      "a nearer camel-case name",
+      "## Dock\n",
+      "## bikeShare\nCase: exact\n",
+      "Use BikeShare",
+      ['"BikeShare" is written "bikeShare".'],
+    ],
+    [
+      "a nearer avoid phrase longer than any above",
+      "## Dock\n",
+      "## Station\nAvoid: big bike hub\n",
+      "Find a big bike hub",
+      ['Use "station" instead of "big bike hub".'],
+    ],
+    [
+      "a preset only the nearer glossary loads",
+      "## Dock\n",
+      "Presets: tech\n\n## Day\n",
+      "On Github",
+      ['"Github" is written "GitHub".'],
+    ],
+  ])("matches %s as one corpus does", (_, above, nearer, text, expected) => {
+    // The same glossary one level deeper reads its chain through two merged levels.
+    const root = project({ "": above, app: nearer, lib: "## Zorb\n", "lib/app": nearer });
+    const tree = fromGlossaries({ root });
+    for (const folder of ["app", "lib/app"]) {
+      const corpus = tree.corpusFor(join(root, folder, "a.md"));
+      const found = createMatcher(corpus).check(text, "sentence");
+      expect(found.map((finding) => finding.message)).toEqual(expected);
+      expect(found).toEqual(createMatcher({ ...corpus }).check(text, "sentence"));
+    }
+  });
+
+  it("keeps a dropped term that a nearer glossary defines again when a deeper one loads its preset", () => {
+    const root = project({
+      "": "## Bitbucket\n",
+      forge: "## Forge\nAvoid: bitbucket\n",
+      "forge/api": "## Bitbucket\n",
+      "forge/api/docs": "Presets: tech\n\n## Page\n",
+    });
+    expect(names(root, "forge/api/docs/a.md")).toContain("Bitbucket");
+  });
+
+  it("keeps the terms and avoid words of sibling folders apart", () => {
+    const root = project({
+      "": "## Dock\n",
+      a: "## Job\nAvoid: task\n",
+      b: "## Step\nAvoid: task\n",
+      c: "## Page\n",
+    });
+    expect(messages(root, "a/a.md", "A task")).toEqual(['Use "job" instead of "task".']);
+    expect(messages(root, "b/a.md", "A task")).toEqual(['Use "step" instead of "task".']);
+    expect(messages(root, "c/a.md", "A task")).toEqual([]);
+    expect(names(root, "c/a.md")).toEqual(["Dock", "Page"]);
+  });
+
   it("throws GLOSSLINT_C009 for the root glossary when there is none", () => {
     const root = mkdtempSync(join(tmpdir(), "glosslint-tree-"));
     projects.push(root);

@@ -428,3 +428,16 @@ export function defineCorpus(input: CorpusInput): Corpus {
     ...(wholeLabel !== undefined ? { wholeLabel } : {}),
   });
 }
+
+const layers = new WeakMap<Corpus, { above: Corpus; own: Corpus }>();
+
+/** The two corpora an `addCorpus` result was made of, so the matcher compiles the one above once. */
+export const layersOf = (corpus: Corpus) => layers.get(corpus);
+
+/** `defineCorpus({ extends: [above, own] })` for an `own` with no term of `above`. */
+export function addCorpus(above: Corpus, own: Corpus): Corpus {
+  const rest = defineCorpus({ extends: [{ ...above, terms: [] }, own] });
+  const corpus = Object.freeze({ ...rest, terms: Object.freeze([...above.terms, ...own.terms]) });
+  layers.set(corpus, { above, own });
+  return corpus;
+}

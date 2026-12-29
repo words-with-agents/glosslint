@@ -2,7 +2,7 @@
 // `Covers` names, and a file's corpus merges the glossaries that reach it, from the root to the nearest.
 import { dirname, join, relative, resolve } from "node:path";
 import { globSync } from "tinyglobby";
-import { defineCorpus } from "./corpus.ts";
+import { addCorpus, defineCorpus } from "./corpus.ts";
 import { glossaryPath, loadGlossary, noGlossary, readGlossaryFile } from "./glossary.ts";
 import {
   DEFAULT_GLOSSARY,
@@ -118,32 +118,46 @@ function dropKeys(term: Term, above: ReadonlyMap<string, { term: Term }>): strin
   });
 }
 
+/** The corpus a chain merges to, and what the glossaries below it need to know. */
+interface Merged {
+  corpus: Corpus;
+  /** The presets the chain loaded. */
+  loaded: ReadonlySet<Corpus>;
+  /** The keys of the terms the chain dropped. */
+  dropped: ReadonlySet<string>;
+  /** The corpus's terms by key, from `termsOf`. */
+  terms?: ReadonlyMap<string, { term: Term }>;
+}
+
+const termsOf = (merged: Merged) =>
+  (merged.terms ??= new Map(merged.corpus.terms.map((term) => [termKey(term.term), { term }])));
+
 /**
- * Folds a chain as `defineCorpus({ extends })` does, with two steps more: a preset a glossary above
- * loaded is not loaded again, and an avoid word that is a term above drops that term for the rest of
- * the chain, presets included, until a nearer glossary defines the term itself.
+ * Adds a glossary to the chain above it as `defineCorpus({ extends })` does, with two steps more: a
+ * preset a glossary above loaded is not loaded again, and an avoid word that is a term above drops that
+ * term for the rest of the chain, presets included, until a nearer glossary defines the term itself.
  */
-function merge(layers: readonly GlossaryLayer[]): Corpus {
-  let parts: Corpus[] = [];
-  const loaded = new Set<Corpus>();
-  const dropped = new Set<string>();
-  for (const layer of layers) {
-    const inherited = new Map(
-      defineCorpus({ extends: parts }).terms.map((term) => [termKey(term.term), { term }]),
-    );
-    const ownKeys = new Set(layer.own.terms.map((term) => termKey(term.term)));
-    for (const key of layer.own.terms.flatMap((term) => dropKeys(term, inherited)))
-      dropped.add(key);
-    for (const key of ownKeys) dropped.delete(key);
-    parts.push(...layer.presets.filter((preset) => !loaded.has(preset)));
-    for (const preset of layer.presets) loaded.add(preset);
-    if (dropped.size > 0) {
-      const above = defineCorpus({ extends: parts });
-      parts = [{ ...above, terms: above.terms.filter((term) => !dropped.has(termKey(term.term))) }];
-    }
-    parts.push(layer.own);
+function merge(above: Merged, layer: GlossaryLayer): Merged {
+  const inherited = termsOf(above);
+  const ownKeys = layer.own.terms.map((term) => termKey(term.term));
+  const drops = layer.own.terms.flatMap((term) => dropKeys(term, inherited));
+  const presets = layer.presets.filter((preset) => !above.loaded.has(preset));
+  const loaded = new Set([...above.loaded, ...presets]);
+  const dropped = new Set([...above.dropped, ...drops]);
+  for (const key of ownKeys) dropped.delete(key);
+  if (
+    inherited.size > 0 &&
+    presets.length === 0 &&
+    drops.length === 0 &&
+    !ownKeys.some((key) => inherited.has(key))
+  )
+    return { corpus: addCorpus(above.corpus, layer.own), loaded, dropped };
+  let parts = [above.corpus, ...presets];
+  if (dropped.size > 0) {
+    const base = defineCorpus({ extends: parts });
+    parts = [{ ...base, terms: base.terms.filter((term) => !dropped.has(termKey(term.term))) }];
   }
-  return defineCorpus({ extends: parts });
+  return { corpus: defineCorpus({ extends: [...parts, layer.own] }), loaded, dropped };
 }
 
 /**
@@ -156,7 +170,7 @@ export function fromGlossaries(options: { root?: string | URL } = {}): GlossaryT
   const files = discover(root);
   if (files.length === 0) throw noGlossary(join(root, DEFAULT_GLOSSARY));
   const nodes = files.map((file) => nodeOf(root, file, loadGlossary(file).layer));
-  const corpora = new Map<string, Corpus>();
+  const merged = new Map<string, Merged>();
   const scopes = byFolder(nodes);
   const chains = new Map<string, Node[]>();
   const chainOf = (file: string) => {
@@ -174,19 +188,22 @@ export function fromGlossaries(options: { root?: string | URL } = {}): GlossaryT
     }
     return chain;
   };
+  const mergedOf = (chain: readonly Node[]): Merged => {
+    const key = chain.map((node) => node.file).join("\n");
+    let result = merged.get(key);
+    if (!result) {
+      const nearest = chain.at(-1);
+      result = nearest
+        ? merge(mergedOf(chain.slice(0, -1)), nearest.layer)
+        : { corpus: defineCorpus({}), loaded: new Set(), dropped: new Set() };
+      merged.set(key, result);
+    }
+    return result;
+  };
   return {
     files,
     chainFor: (file) => chainOf(file).map((node) => node.file),
-    corpusFor(file) {
-      const chain = chainOf(file);
-      const key = chain.map((node) => node.file).join("\n");
-      let corpus = corpora.get(key);
-      if (!corpus) {
-        corpus = merge(chain.map((node) => node.layer));
-        corpora.set(key, corpus);
-      }
-      return corpus;
-    },
+    corpusFor: (file) => mergedOf(chainOf(file)).corpus,
   };
 }
 
