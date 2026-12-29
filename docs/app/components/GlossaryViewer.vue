@@ -79,6 +79,18 @@ const hits = computed(() => {
     .sort((a, b) => b.score - a.score || b.own - a.own || a.term.term.localeCompare(b.term.term, 'en', { sensitivity: 'base' }))
 })
 
+// What an entry shows besides its term, read once per glossary: an entry that gets the same arrays skips its render
+// when something else in the viewer changes. Presets share their terms between glossaries, so each glossary has its own.
+const details = computed(() => {
+  const { matcher, corpus } = props.glossary ?? {}
+  const kept = new Map<Term, { bad: ReturnType<typeof badExamples>, casing: ReturnType<typeof casingOf> }>()
+  return (term: Term) => {
+    let detail = kept.get(term)
+    if (!detail) kept.set(term, detail = { bad: badExamples(term, matcher), casing: casingOf(term, corpus) })
+    return detail
+  }
+})
+
 const entryId = (term: Term) => `${props.id}-${slugOf(term.term)}`
 
 function clearQuery(event: KeyboardEvent) {
@@ -164,7 +176,7 @@ function clearQuery(event: KeyboardEvent) {
           <h2 v-if="group.letter" class="gv-letter">{{ group.letter }}</h2>
           <ol>
             <li v-for="term in group.terms" :id="entryId(term)" :key="term.term">
-              <GlossaryViewerEntry :term="term" :bad="badExamples(term, glossary.matcher)" :casing="casingOf(term, glossary.corpus)" :href="`#${entryId(term)}`" :level="group.letter ? 3 : 2" :query="q" />
+              <GlossaryViewerEntry :term="term" v-bind="details(term)" :href="`#${entryId(term)}`" :level="group.letter ? 3 : 2" :query="q" />
             </li>
           </ol>
         </section>
@@ -173,7 +185,7 @@ function clearQuery(event: KeyboardEvent) {
       <template v-else-if="glossary">
         <ol v-if="hits.length">
           <li v-for="hit in hits.slice(0, 30)" :id="entryId(hit.term)" :key="hit.term.term">
-            <GlossaryViewerEntry :term="hit.term" :bad="badExamples(hit.term, glossary.matcher)" :casing="casingOf(hit.term, glossary.corpus)" :href="`#${entryId(hit.term)}`" :level="2" :query="q" :origin="originOf(hit.term)" />
+            <GlossaryViewerEntry :term="hit.term" v-bind="details(hit.term)" :href="`#${entryId(hit.term)}`" :level="2" :query="q" :origin="originOf(hit.term)" />
           </li>
         </ol>
         <p v-if="hits.length > 30" class="gv-foot">+{{ hits.length - 30 }}</p>
