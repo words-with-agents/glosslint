@@ -1,11 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { GlosslintConfigError } from "../../src/errors.ts";
 import { fromGlossary, readGlossary } from "../../src/glossary.ts";
 import { doctorGlossaries, fromGlossaries } from "../../src/glossary-tree.ts";
 import { createMatcher } from "../../src/matcher.ts";
+import * as paths from "../../src/posix.ts";
 import tech from "../../src/presets/tech.ts";
 
 const projects: string[] = [];
@@ -84,6 +85,23 @@ describe("fromGlossaries", () => {
       at(root, "", "docs", "packages/queue"),
     );
     expect(tree.chainFor(join(root, "docs/content/cron/intro.md"))).toEqual(at(root, "", "docs"));
+  });
+
+  it("reuses a scope across files without extending it to uncovered siblings", () => {
+    const root = project({ bikes: "Covers: docs/rides, docs/index.md\n\n## Dock\n" });
+    const tree = fromGlossaries({ root });
+    const inside = vi.spyOn(paths, "isInside");
+    try {
+      expect(tree.chainFor("docs/rides/a.md")).toEqual(at(root, "bikes"));
+      expect(tree.chainFor("docs/other.md")).toEqual([]);
+      const calls = inside.mock.calls.length;
+      expect(tree.corpusFor("docs/rides/deep/b.md").terms[0]?.term).toBe("Dock");
+      expect(tree.chainFor("docs/other/c.md")).toEqual([]);
+      expect(inside.mock.calls).toHaveLength(calls);
+      expect(tree.chainFor("docs/index.md")).toEqual(at(root, "bikes"));
+    } finally {
+      inside.mockRestore();
+    }
   });
 
   it("starts a fresh chain at Parent: none", () => {
