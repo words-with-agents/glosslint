@@ -207,7 +207,7 @@ function isSkippedString(node: Node, ignoreCallees: readonly string[]): boolean 
       return parent.test === child;
     case "CallExpression":
     case "NewExpression": {
-      if (nodesAt(parent, "arguments")[0] !== child) return false;
+      if (!Array.isArray(parent.arguments) || parent.arguments[0] !== child) return false;
       const name = calleeName(parent);
       return (
         name !== undefined && (ALWAYS_IGNORED.includes(name) || matchesCallee(name, ignoreCallees))
@@ -377,21 +377,37 @@ function isDecorativeElement(element: Node): boolean {
   );
 }
 
+/** Whether a child of a Vue element shows something: an element, an interpolation or text that isn't blank. */
+function isContent(child: Node): boolean {
+  return (
+    (child.type === "VElement" && !isDecorativeElement(child)) ||
+    (child.type === "VExpressionContainer" && nodeAt(child, "expression") !== undefined) ||
+    (child.type === "VText" && Boolean(stringAt(child, "value")?.trim()))
+  );
+}
+
+const mixed = new WeakMap<Node, boolean>();
+
+/** Whether an element has more than one child with content. Kept per element, since each of its texts asks. */
+function isMixed(element: Node): boolean {
+  let result = mixed.get(element);
+  if (result === undefined) {
+    const { children } = element;
+    let count = 0;
+    result =
+      Array.isArray(children) &&
+      children.some((child) => isNode(child) && isContent(child) && ++count > 1);
+    mixed.set(element, result);
+  }
+  return result;
+}
+
 /** Builds the site of a Vue template text node. */
 function textSite(node: Node, source: string, decide: Decide): Site | undefined {
   const text = stringAt(node, "value");
   if (text === undefined || text.trim() === "") return undefined;
   const raw = source.slice(node.range[0], node.range[1]);
-  const fragment =
-    node.parent != null &&
-    nodesAt(node.parent, "children").some(
-      (sibling) =>
-        sibling !== node &&
-        ((sibling.type === "VElement" && !isDecorativeElement(sibling)) ||
-          (sibling.type === "VExpressionContainer" &&
-            nodeAt(sibling, "expression") !== undefined) ||
-          (sibling.type === "VText" && Boolean(stringAt(sibling, "value")?.trim()))),
-    );
+  const fragment = node.parent != null && isMixed(node.parent);
   return {
     text,
     fragment,

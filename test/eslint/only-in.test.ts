@@ -91,6 +91,11 @@ describe("only-in", () => {
     expect(lint(code, "app/chart.ts")).toEqual([]);
   });
 
+  it("skips only the first argument of a translation call", () => {
+    expect(lint(`t("Low Battery", "Low Battery", "Charged");`, "app/chart.ts")).toHaveLength(2);
+    expect(lint(`t(...keys, "Low Battery");`, "app/chart.ts")).toHaveLength(1);
+  });
+
   it("checks a plain template literal but not a fragment of an interpolated template", () => {
     expect(lint("const label = `Low Battery`;", "app/chart.ts")).toHaveLength(1);
     expect(lint("const label = `low-battery`;", "app/chart.ts")).toHaveLength(1);
@@ -126,6 +131,17 @@ describe("only-in", () => {
       ]);
     },
   );
+
+  it("skips every text of a Vue element that holds several", () => {
+    const code =
+      "<template><p>Low Battery<br>Charged</p><p>Low Battery<!-- a -->Charged</p></template>";
+    expect(lint(code, "app/Card.vue")).toEqual([]);
+  });
+
+  it("reports a complete Vue label beside blank text, a comment and an empty interpolation", () => {
+    const code = "<template><p> <!-- a -->Low Battery{{ }}<!-- b --> </p></template>";
+    expect(lint(code, "app/Card.vue")).toHaveLength(1);
+  });
 
   it("covers the string's text", () => {
     const code = `const label = "Low Battery";`;
