@@ -1,7 +1,17 @@
 // Writes x18n glossary YAML. The `yaml` package's Document API edits the parsed file in place, so the
 // comments, entry order, key order and quoting of a shared glossary survive a merge.
-import { isAlias, isMap, isScalar, isSeq, parseDocument, Scalar, stringify } from "yaml";
-import type { Document, YAMLMap } from "yaml";
+import {
+  isAlias,
+  isCollection,
+  isMap,
+  isScalar,
+  isSeq,
+  parseDocument,
+  Scalar,
+  stringify,
+  visit,
+} from "yaml";
+import type { Document, Node, YAMLMap } from "yaml";
 import type { X18nGlossaryEntry } from "./types.ts";
 import { matchKey } from "./words.ts";
 
@@ -69,10 +79,43 @@ function ordered(entry: X18nGlossaryEntry): X18nGlossaryEntry {
 export const text = (node: unknown): string | undefined =>
   isScalar(node) && typeof node.value === "string" ? node.value : undefined;
 
+/** Follows the document's aliases, and sets fields without letting a followed alias go stale. */
+interface Aliases {
+  /** The node an alias refers to, the nearest anchor of its name before it. Any other node is itself. */
+  follow: (node: unknown) => unknown;
+  /** `map.set(key, value)`. */
+  set: (map: YAMLMap, key: string, value: unknown) => void;
+}
+
+/** `Alias.resolve` visits the whole document for each alias, so this visits it once for all of them. */
+function aliasesOf(doc: Document): Aliases {
+  let targets: Map<Node, Node | undefined> | undefined;
+  const read = () => {
+    const anchors = new Map<string, Node>();
+    const found = new Map<Node, Node | undefined>();
+    visit(doc, {
+      Node: (_, node) => {
+        if (isAlias(node)) found.set(node, anchors.get(node.source));
+        else if (node.anchor) anchors.set(node.anchor, node);
+      },
+    });
+    return found;
+  };
+  return {
+    follow: (node) => (isAlias(node) ? (targets ??= read()).get(node) : node),
+    set: (map, key, value) => {
+      const before = map.get(key, true);
+      map.set(key, value);
+      // A replaced node takes its anchors with it. A scalar set to another is edited in place and keeps its own.
+      if ((isScalar(before) || isCollection(before)) && map.get(key, true) !== before)
+        targets = undefined;
+    },
+  };
+}
+
 /** Whether the entry's `doNotTranslate` is `true`, with an alias such as `*locked` resolved to its anchor. */
-function marked(doc: Document, map: YAMLMap): boolean {
-  const node = map.get("doNotTranslate", true);
-  const value = isAlias(node) ? node.resolve(doc) : node;
+function marked(aliases: Aliases, map: YAMLMap): boolean {
+  const value = aliases.follow(map.get("doNotTranslate", true));
   return isScalar(value) && value.value === true;
 }
 
@@ -111,6 +154,7 @@ export function mergeX18nGlossary(
   if (!isSeq(list))
     throw new X18nMergeError("The file is not a list of glossary entries, such as `- term: Nuxt`.");
 
+  const aliases = aliasesOf(doc);
   const items = list.items.filter(isMap);
   const byTerm = indexEntries(items, (_, term) => [matchKey(term)]);
   const byForm = indexEntries(items, (item) => formKeys(item, locale));
@@ -140,7 +184,7 @@ export function mergeX18nGlossary(
     }
     const term = text(map.get("term", true))!;
     let merged = entry;
-    if (marked(doc, map)) {
+    if (marked(aliases, map)) {
       // A locale that keeps the term agrees with doNotTranslate, so only another translation conflicts.
       const kept = (value: string) =>
         [entry.term, term].some((same) => matchKey(same) === matchKey(value));
@@ -154,7 +198,7 @@ export function mergeX18nGlossary(
         );
       merged = { ...entry, translations: undefined };
     }
-    const fields = mergeEntry(doc, map, merged, (local, kept, dropped) =>
+    const fields = mergeEntry(doc, aliases, map, merged, (local, kept, dropped) =>
       result.conflicts.push({ term, locale: local, kept, dropped }),
     );
     if (fields.length > 0) result.updated.push({ term, from: entry.term, fields });
@@ -222,13 +266,14 @@ export function matchEntries<Input extends { term: string }>(
 /** Sets the fields the glossary owns on one entry and returns their names. */
 function mergeEntry(
   doc: Document,
+  aliases: Aliases,
   map: YAMLMap,
   entry: X18nGlossaryEntry,
   conflict: (locale: string, kept: string, dropped: string) => void,
 ): string[] {
   const fields: string[] = [];
   if (entry.note !== undefined && text(map.get("note", true)) !== entry.note) {
-    if (map.has("note")) map.set("note", entry.note);
+    if (map.has("note")) aliases.set(map, "note", entry.note);
     else {
       // A new note goes right after the term, where a shared glossary writes it.
       const at = map.items.findIndex((pair) => text(pair.key) === "term") + 1;
@@ -237,19 +282,18 @@ function mergeEntry(
     fields.push("note");
   }
   // An entry the file translates is not marked untranslatable because the glossary has no translations.
-  if (entry.doNotTranslate && !marked(doc, map) && !map.has("translations")) {
-    map.set("doNotTranslate", true);
+  if (entry.doNotTranslate && !marked(aliases, map) && !map.has("translations")) {
+    aliases.set(map, "doNotTranslate", true);
     fields.push("doNotTranslate");
   }
   const translations = Object.entries(entry.translations ?? {}).filter(([locale, value]) => {
-    const node = localeMap(map, "translations")?.get(locale, true);
-    const kept = text(isAlias(node) ? node.resolve(doc) : node);
+    const kept = text(aliases.follow(localeMap(map, "translations")?.get(locale, true)));
     if (kept !== undefined && kept !== value) conflict(locale, kept, value);
     return kept === undefined;
   });
   if (translations.length > 0) {
     const target = child(doc, map, "translations");
-    for (const [locale, value] of translations) target.set(locale, value);
+    for (const [locale, value] of translations) aliases.set(target, locale, value);
     fields.push("translations");
   }
   const forms = Object.entries(entry.forms ?? {}).flatMap(([locale, values]) => {
@@ -263,7 +307,7 @@ function mergeEntry(
     for (const [locale, values] of forms) {
       const seq = target.get(locale, true);
       if (isSeq(seq)) seq.items.push(...values.map((value) => new Scalar(value)));
-      else target.set(locale, doc.createNode(values));
+      else aliases.set(target, locale, doc.createNode(values));
     }
     fields.push("forms");
   }
