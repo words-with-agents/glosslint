@@ -96,6 +96,34 @@ describe("loading the corpus", () => {
     });
   });
 
+  it.each([
+    ["pnpm-workspace.yaml", "packages: [docs, bikes]\n"],
+    ["package.json", JSON.stringify({ workspaces: ["docs", "bikes"] })],
+    [".git", "gitdir: .worktree"],
+  ])("keeps Covers relative to the project marked by %s", async (marker, content) => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-covers-"));
+    try {
+      writeFileSync(join(dir, marker), content);
+      const docs = join(dir, "docs");
+      mkdirSync(join(docs, ".agents"), { recursive: true });
+      writeFileSync(join(docs, "package.json"), "{}");
+      writeFileSync(join(docs, ".agents", "glossary.md"), "# Glossary\n\n## Station\n");
+      mkdirSync(join(dir, "bikes", ".agents"), { recursive: true });
+      writeFileSync(
+        join(dir, "bikes", ".agents", "glossary.md"),
+        "# Glossary\nCovers: docs\n\n## Rider\nAvoid: customer\n",
+      );
+      writeFileSync(join(docs, "README.md"), "Help a customer");
+      for (const cwd of [dir, docs]) {
+        const result = await run([], cwd);
+        expect(result.code, result.stderr).toBe(1);
+        expect(result.stdout).toContain("Rider");
+      }
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
   it("uses each workspace package's glossary on a bare check, including from a subfolder", async () => {
     const dir = mkdtempSync(join(tmpdir(), "glosslint-workspace-"));
     try {
