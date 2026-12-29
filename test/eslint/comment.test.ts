@@ -46,6 +46,34 @@ describe("comment in Vue and YAML", () => {
     });
   });
 
+  it.each([
+    ["CRLF", "\r\n"],
+    ["CR", "\r"],
+  ])("fixes and places findings in multi-line template comments with %s", async (_, eol) => {
+    const { invalid } = tester("comment", "vue");
+    const lines = (...text: string[]) => text.join(eol);
+    const code = lines(
+      "<template>",
+      "  <!-- A bike",
+      "  the re-charge point",
+      "  a rack",
+      "  -->",
+      "  <p>{{ /* the",
+      "  check-out */ x }}</p>",
+      "</template>",
+    );
+    const { result } = await invalid(code, {
+      verifyAfterFix: false,
+      output: code.replace("re-charge", "recharge").replace("check-out", "checkout"),
+      errors: [
+        { messageId: "GLOSSLINT_TERM", line: 3, column: 7, endLine: 3, endColumn: 22 },
+        { messageId: "GLOSSLINT_AVOID", line: 4, column: 5, endLine: 4, endColumn: 9 },
+        { messageId: "GLOSSLINT_TERM", line: 7, column: 3, endLine: 7, endColumn: 12 },
+      ],
+    });
+    expect(suggested(code, result.messages[1]!)).toBe(code.replace("a rack", "a dock"));
+  });
+
   it("checks YAML comments", async () => {
     const { invalid } = tester("comment", "yaml");
     await invalid(`# the check-out\na: 1`, { output: `# the checkout\na: 1`, errors: 1 });

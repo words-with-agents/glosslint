@@ -99,6 +99,11 @@ export function jsMap(raw: string, cooked: string): number[] | undefined {
   return readBack(raw, cooked, "\\", jsEscape);
 }
 
+/** Reads text whose parser turned each CRLF or lone CR into LF, as vue-eslint-parser does. */
+export function newlineMap(raw: string, cooked: string): number[] | undefined {
+  return readBack(raw, cooked, "\r", (text, at) => ["\n", text[at + 1] === "\n" ? 2 : 1]);
+}
+
 /** Reads a single-quoted YAML scalar on one line, where `''` is a quote. */
 export function yamlSingleMap(raw: string, cooked: string): number[] | undefined {
   if (/[\r\n]/.test(raw)) return undefined;

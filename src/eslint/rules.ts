@@ -7,6 +7,7 @@ import { createMatcher } from "../matcher.ts";
 import { isInside, toPosix } from "../posix.ts";
 import type { Corpus, Finding, FindingCode, KindOf, Matcher, Term } from "../types.ts";
 import { matchKey, splitWords } from "../words.ts";
+import { newlineMap } from "./offsets.ts";
 import {
   isNode,
   type Node,
@@ -210,14 +211,18 @@ function commentRule(bind: Bind): Rule.RuleModule {
         const text = comment.value;
         const findings = matcher.check(text, "comment");
         if (findings.length === 0) return;
-        const base = source.indexOf(text, comment.range[0]);
-        if (base === -1) return;
+        const raw = source.slice(...comment.range);
+        const exact = raw.includes(text);
+        // vue-eslint-parser gives a comment's line breaks as LF, whatever the file has.
+        const cooked = exact ? raw : raw.replace(/\r\n?/g, "\n");
+        const start = cooked.indexOf(text);
+        if (start === -1) return;
         const site: Site = {
           text,
           kind: "comment",
           guessed: false,
-          base,
-          map: "identity",
+          base: comment.range[0] + (exact ? start : 0),
+          map: exact ? "identity" : () => newlineMap(raw, cooked)?.slice(start),
           within: comment.range,
           safe: (replace) =>
             comment.type === "Line" || comment.type === "YAMLComment"
