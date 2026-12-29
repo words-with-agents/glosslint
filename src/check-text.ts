@@ -262,7 +262,9 @@ function maskMarkdownParts(
   return { masked, maskedLines, props, ignored };
 }
 
-const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*\r?$/;
+// Spaces after an optional pipe belong to that pipe: two `\s*` in a row take quadratic time on the
+// long run of spaces a masked HTML tag leaves.
+const TABLE_DELIMITER = /^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
 
 interface Block {
   start: number;

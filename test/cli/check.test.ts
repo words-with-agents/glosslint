@@ -528,6 +528,24 @@ describe("Markdown masking", () => {
     ]);
   });
 
+  it("tells a delimiter row from a line that only looks like one", () => {
+    const shout = createMatcher(defineCorpus({ terms: bikeTerms, casing: { header: "upper" } }));
+    const isHeader = (next: string) =>
+      checkFileText(shout, `| Day Pass |\n${next}\n`, "doc.md", { markdown: true }).some(
+        (finding) => finding.fix?.replace === "DAY PASS",
+      );
+    for (const next of ["---", " | --- | ", "|:-:|-:", "\t:-- | --:\t|\t", "| --- |\r"])
+      expect(isHeader(next), JSON.stringify(next)).toBe(true);
+    for (const next of ["", "   ", "|", "| |", "|| --- |", "| --- ||", "| - - |", "| --- | x"])
+      expect(isHeader(next), JSON.stringify(next)).toBe(false);
+  });
+
+  // With quadratic backtracking this takes far longer than the test timeout.
+  it("checks a table row right above a very long HTML line", () => {
+    const image = `<img src="data:image/png;base64,${"A".repeat(100_000)}">`;
+    expect(check(`| a rack |\n${image}\n`).map((finding) => finding.text)).toEqual(["rack"]);
+  });
+
   it("reads plain text without masking Markdown", () => {
     const findings = checkFileText(matcher, "# the rack\n", "notes.txt");
     expect(findings.map((finding) => finding.text)).toEqual(["rack"]);
