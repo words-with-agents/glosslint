@@ -53,12 +53,21 @@ function support(paths: string[]): Plugin {
   }
 }
 
+// The plugin compiles the corpus, so each corpus gets one.
+const plugins = new WeakMap<Corpus, Plugin>()
+
+function pluginFor(corpus: Corpus): Plugin {
+  let plugin = plugins.get(corpus)
+  if (!plugin) plugins.set(corpus, plugin = createPlugin(corpus))
+  return plugin
+}
+
 async function project(files: Files, corpus: Corpus) {
   const paths = Object.keys(files).filter(path => LOCALE_FILE.test(path)).sort()
   const host = createMemoryHost(Object.fromEntries(paths.map(path => [path, files[path]!])), '/playground')
   const setup = await resolveConfig({
     host,
-    config: { sourceLocale: 'en', plugins: [support(paths), createPlugin(corpus)] },
+    config: { sourceLocale: 'en', plugins: [support(paths), pluginFor(corpus)] },
     builtins: { plugins: [], presets: {} },
   })
   const p = createProject({ host, setup })

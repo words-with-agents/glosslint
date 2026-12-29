@@ -4,7 +4,7 @@ import { checkFileText } from '../../../src/check-text.ts'
 import { formatDoctor, formatFinding, formatFindings } from '../../../src/format.ts'
 import { DEFAULT_GLOSSARY, readGlossary } from '../../../src/glossary-text.ts'
 import { createMatcher } from '../../../src/matcher.ts'
-import type { CliFinding, Corpus } from '../../../src/types.ts'
+import type { CliFinding, Corpus, Matcher } from '../../../src/types.ts'
 import { applyEdits, byFile, edit, type CommandOutput, type Files, type OutputLine, type PlaygroundFinding, type Span } from './findings.ts'
 import { fixX18n, runX18n } from './x18n.ts'
 
@@ -18,9 +18,25 @@ const eslint = () => import.meta.server
   ? Promise.reject(new Error('The playground runs ESLint in the browser.'))
   : import('./eslint.ts')
 
+// Every command reads the glossary, and each edit runs them all, in the Terminal and the Output tab. Most edits leave
+// the glossary as it is, so the last one read is kept, with a matcher for its corpus.
+let last: { text: string, result: ReturnType<typeof readGlossary> } | undefined
+const matchers = new WeakMap<Corpus, Matcher>()
+
+function read(text: string) {
+  if (last?.text !== text) last = { text, result: readGlossary(text) }
+  return last.result
+}
+
+function matcherFor(corpus: Corpus): Matcher {
+  let matcher = matchers.get(corpus)
+  if (!matcher) matchers.set(corpus, matcher = createMatcher(corpus))
+  return matcher
+}
+
 function glossary(files: Files) {
   const text = files[GLOSSARY]
-  return text === undefined ? undefined : readGlossary(text)
+  return text === undefined ? undefined : read(text)
 }
 
 /** The corpus of the glossary, or the output that says why there is none, as the CLI prints it. */
@@ -81,7 +97,7 @@ function check(files: Files): CommandOutput {
   const command = 'npx glosslint check docs'
   const loaded = corpusOr(files, command)
   if ('output' in loaded) return loaded.output
-  const matcher = createMatcher(loaded.corpus)
+  const matcher = matcherFor(loaded.corpus)
   const paths = Object.keys(files).filter(path => DOC_FILE.test(path)).sort()
   const found = paths.flatMap(path => checkFileText(matcher, files[path]!, path, { markdown: !path.endsWith('.txt'), mdx: path.endsWith('.mdx') }))
   const findings = found.map(finding => fromCli(finding, files[finding.file]!))
@@ -223,7 +239,7 @@ export function doctor(files: Files, fix = false): CommandOutput & { fixed?: str
   if (fix && result.fixed !== undefined) {
     fixed = result.problems.filter(problem => problem.fixable).length
     fixedText = result.fixed
-    result = readGlossary(result.fixed)
+    result = read(result.fixed)
   }
   const files_ = fixedText === undefined ? files : { ...files, [GLOSSARY]: fixedText }
   const out = doctorLines(files_, result.problems, fixed, result.fixed !== undefined, result.fixed)
@@ -242,7 +258,7 @@ export async function fixAll(files: Files): Promise<Files> {
   const loaded = corpusOr(next, '')
   if ('output' in loaded) return changed
   Object.assign(changed, (await eslint()).fixEslint(next, loaded.corpus), await fixX18n(next, loaded.corpus))
-  const matcher = createMatcher(loaded.corpus)
+  const matcher = matcherFor(loaded.corpus)
   for (const path of Object.keys(next).filter(path => DOC_FILE.test(path))) {
     const text = next[path]!
     const autofix = checkFileText(matcher, text, path, { markdown: !path.endsWith('.txt'), mdx: path.endsWith('.mdx') })
