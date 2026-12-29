@@ -91,6 +91,7 @@ describe("mask", () => {
   it("reads a long unbroken word beside an email or unbalanced ICU braces in linear time", () => {
     const long = "aB3dE5fG".repeat(16_000);
     expect(words(`${long} rack@example.com now`)).toEqual(["now"]);
+    expect(words(`${"aB3d-".repeat(25_600)}aB3d https://example.com now`)).toEqual(["now"]);
     expect(words(`${long} {count, plural, one {dock`)).toEqual(["dock"]);
   });
 

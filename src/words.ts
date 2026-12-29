@@ -101,8 +101,9 @@ const PLACEHOLDER =
   /\{\{[\s\S]*?\}\}|\{\s*[\p{L}\p{N}_$.-]+\s*(?:,\s*(?:number|date|time)[^{}]*)?\}/gu;
 const ICU_HEAD = /\{\s*[\p{L}\p{N}_$.-]+\s*,\s*(?:plural|select|selectordinal)\s*,/gu;
 const ICU_BRANCH = /(?:=\d+|(?<![\p{L}\p{N}_])[\p{L}\p{N}_]+)\s*\{|[{}#]/gu;
-const URL =
-  /\b[a-z][a-z\d+.-]*:\/\/[^\s<>"'`)\]]*|\bwww\.[^\s<>"'`)\]]+|\bmailto:[^\s<>"'`)\]]+/giu;
+const SCHEME = /\b[a-z][a-z\d+.-]*/iuy;
+const URL_TAIL = /:\/\/[^\s<>"'`)\]]*/uy;
+const URL = /\bwww\.[^\s<>"'`)\]]+|\bmailto:[^\s<>"'`)\]]+/giu;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu;
 const BACKTICKS = /(`+)[\s\S]*?\1/gu;
 /** A vue-i18n linked message, such as `@:common.save`, `@.lower:common.save` or `@:{'common.save'}`. */
@@ -113,19 +114,42 @@ const SCOPED_PACKAGE =
 /** A repository issue or ref, such as `nuxt/nuxt#18395` or `nuxt/nuxt@v3`. */
 const REPO_REF =
   /(?<![\p{L}\p{N}_./@-])[\p{L}\p{N}][\p{L}\p{N}_.-]*\/[\p{L}\p{N}_.-]+(?:#\d+|@[\p{L}\p{N}_.-]*[\p{L}\p{N}])/gu;
-const alternatives = (...patterns: RegExp[]): string =>
-  patterns.map((pattern) => pattern.source).join("|");
-const SPANS = [URL, LINKED, REPO_REF, SCOPED_PACKAGE] as const;
-/** An email tried only where its run of characters starts, since a retry at each one is quadratic. */
-const EMAIL_AT_RUN_START = new RegExp(`(?<![\\w.+-])${EMAIL.source}`, "giu");
-/**
- * One pass, so the span that starts first wins: a URL keeps a package inside it, an email its `www.` domain.
- * Spans that touch are one match, since an email right after another span can start inside a run.
- */
-const CODE_SPAN = new RegExp(
-  `(?:${alternatives(...SPANS, EMAIL_AT_RUN_START)})(?:${alternatives(...SPANS, EMAIL)})*`,
-  "giu",
-);
+const SPANS = [URL, LINKED, REPO_REF, SCOPED_PACKAGE].map((pattern) => pattern.source);
+const CODE_SPAN = new RegExp([...SPANS, EMAIL.source].join("|"), "iuy");
+const RUN_START_SPAN = new RegExp([...SPANS, `(?<![\\w.+-])${EMAIL.source}`].join("|"), "iuy");
+
+/** The first span wins, so a URL keeps a package inside it and an email its www. domain. */
+function blankSpans(text: string): string {
+  let out = "";
+  let end = 0;
+  let schemeEnd = 0;
+  for (let i = 0; i < text.length;) {
+    // All starts inside a failed scheme run would reach the same missing ://.
+    let next = 0;
+    if (i >= schemeEnd) {
+      SCHEME.lastIndex = i;
+      if (SCHEME.test(text)) {
+        schemeEnd = SCHEME.lastIndex;
+        URL_TAIL.lastIndex = schemeEnd;
+        if (URL_TAIL.test(text)) next = URL_TAIL.lastIndex;
+      }
+    }
+    if (!next) {
+      // Only a preceding span can expose an email inside a run of local-part characters.
+      const pattern = i === end ? CODE_SPAN : RUN_START_SPAN;
+      pattern.lastIndex = i;
+      if (pattern.test(text)) next = pattern.lastIndex;
+    }
+    if (!next) {
+      i += text.codePointAt(i)! > 0xffff ? 2 : 1;
+      continue;
+    }
+    out += text.slice(end, i) + " ".repeat(next - i);
+    end = i = next;
+  }
+  return out + text.slice(end);
+}
+
 const PATH = /(?<![\p{L}\p{N}.~])(?:\.{1,2}|~)?\/[\p{L}\p{N}_.~/-]+/gu;
 const CHUNK = /[\p{L}\p{N}_]+(?:[-.][\p{L}\p{N}_]+)*/gu;
 const CAMEL = /\p{Ll}\p{Lu}/u;
@@ -140,16 +164,16 @@ const LINKED_HINT = /@(?:\.\p{L}+)?:/u;
 const URL_HINT = /:\/\/|www\.|mailto:/i;
 
 function blankCodeSpans(text: string): string {
-  if (LINKED_HINT.test(text)) return blankAll(text, CODE_SPAN);
+  if (LINKED_HINT.test(text)) return blankSpans(text);
   if (!text.includes("@") && !URL_HINT.test(text) && !(text.includes("/") && text.includes("#")))
     return text;
-  if (!text.includes("\n")) return blankAll(text, CODE_SPAN);
+  if (!text.includes("\n")) return blankSpans(text);
   let changed = false;
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     if (line.includes("@") || URL_HINT.test(line) || (line.includes("/") && line.includes("#"))) {
-      const next = blankAll(line, CODE_SPAN);
+      const next = blankSpans(line);
       if (next !== line) {
         lines[i] = next;
         changed = true;
