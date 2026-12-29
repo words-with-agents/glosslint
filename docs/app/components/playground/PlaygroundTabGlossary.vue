@@ -7,7 +7,9 @@ import { GLOSSARY } from '~/playground/commands'
 
 const { files, show } = useWorkspace()
 
-const glossary = computed(() => loadGlossary(files.value[GLOSSARY] ?? ''))
+// `files` is a new object after every edit, so the text decides whether the glossary is read again.
+const text = computed(() => files.value[GLOSSARY] ?? '')
+const glossary = computed(() => loadGlossary(text.value))
 </script>
 
 <template>
