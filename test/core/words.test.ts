@@ -77,6 +77,23 @@ describe("mask", () => {
     expect(words("Run `rack add` or ``bay``")).toEqual(["Run", "or"]);
   });
 
+  it("masks an email that starts right after another span", () => {
+    for (const span of [
+      "@:dock.title+rack@example.com",
+      "acme/bay#12rack@example.com",
+      "@acme/bay+rack@example.com",
+      "rack@example.com+bay@example.com",
+    ])
+      expect(words(`Mail ${span} now`)).toEqual(["Mail", "now"]);
+  });
+
+  // Quadratic matching takes far longer than the test timeout at this size, linear matching milliseconds.
+  it("reads a long unbroken word beside an email or unbalanced ICU braces in linear time", () => {
+    const long = "aB3dE5fG".repeat(16_000);
+    expect(words(`${long} rack@example.com now`)).toEqual(["now"]);
+    expect(words(`${long} {count, plural, one {dock`)).toEqual(["dock"]);
+  });
+
   it("masks vue-i18n linked messages", () => {
     expect(words("Read @:dock.Check-out or @.lower:dock.title now")).toEqual(["Read", "or", "now"]);
     expect(words("Read @:{'Check-out'} or @:{'Check-out {draft}'} now")).toEqual([
