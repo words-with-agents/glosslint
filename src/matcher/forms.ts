@@ -1,6 +1,6 @@
 // Casing styles and word forms: plurals, `ed` and `ing`, and where a sentence starts.
 import type { CaseStyle, Casing, CasingKind, Term } from "../types.ts";
-import { isUpper, SMALL_WORDS, splitWords, termKey, WORD } from "../words.ts";
+import { isUpper, SMALL_WORDS, splitWords, termKey, WORD, type WordSet } from "../words.ts";
 
 export function caseStyle(term: Term, casing: Casing | undefined, kind: CasingKind): CaseStyle {
   const own = term.casing;
@@ -175,7 +175,7 @@ function execAt(pattern: RegExp, text: string, index: number): RegExpExecArray |
  * Whether a term at `start` begins a sentence. After a colon, either case is right, so the writer's
  * first letter decides. A period after a word in `dotted`, such as `hrs.`, ends no sentence.
  */
-export function atSentenceStart(text: string, start: number, dotted: ReadonlySet<string>): boolean {
+export function atSentenceStart(text: string, start: number, dotted: WordSet): boolean {
   if (execAt(OPENS_TEXT, text, start) || execAt(OPENS_PLURAL, text, start)) return true;
   const end = execAt(AFTER_STOP, text, start);
   if (!end) return false;

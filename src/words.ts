@@ -26,6 +26,9 @@ export interface Token {
   end: number;
 }
 
+/** The part of a `Set` that lookups read, so two sets can be read as one. */
+export type WordSet = Pick<ReadonlySet<string>, "has">;
+
 /** Lowercase, trimmed, with each run of whitespace one space, for comparing spellings. */
 export function squash(text: string): string {
   return text.trim().replace(/\s+/g, " ").toLowerCase();
@@ -201,7 +204,7 @@ function maskIcu(text: string): string | undefined {
 }
 
 /** Whether a token with this key is spared from masking because it names an exact term, singular or plural. */
-function isKept(key: string, keep: ReadonlySet<string>): boolean {
+function isKept(key: string, keep: WordSet): boolean {
   return (
     keep.has(key) ||
     (key.endsWith("s") && keep.has(key.slice(0, -1))) ||
@@ -216,7 +219,7 @@ const HAS_MASKABLE = /[_-]|\p{Ll}\p{Lu}/u;
  * paths, backtick code, scoped packages, repository refs, and camel, snake and slug tokens unless their
  * key is in `keep`.
  */
-function mask(text: string, keep: ReadonlySet<string> = new Set()): string {
+function mask(text: string, keep: WordSet = new Set()): string {
   let out = text.includes("`") ? blankAll(text, BACKTICKS) : text;
   out = blankCodeSpans(out);
   if (out.includes("/")) out = blankAll(out, PATH);
@@ -264,7 +267,7 @@ const LETTER = /\p{L}/u;
  * The words of `text` with their offsets, after `mask`. A word right after an apostrophe that follows
  * a letter, such as the `s` of a possessive or the `t` of `don't`, never forms a token.
  */
-export function tokenize(text: string, keep: ReadonlySet<string> = new Set()): Token[] {
+export function tokenize(text: string, keep: WordSet = new Set()): Token[] {
   const masked = mask(text, keep);
   const tokens: Token[] = [];
   for (const match of masked.matchAll(TOKEN)) {
