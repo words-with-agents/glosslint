@@ -151,7 +151,25 @@ export function fromGlossaries(options: { root?: string | URL } = {}): GlossaryT
   if (files.length === 0) throw noGlossary(join(root, DEFAULT_GLOSSARY));
   const nodes = files.map((file) => nodeOf(root, file, loadGlossary(file).layer));
   const corpora = new Map<string, Corpus>();
-  const chainOf = (file: string) => reach(nodes, resolve(root, file)).map((entry) => entry.node);
+  // A chain can only change at a glossary folder or a path named in Covers.
+  const keyOf = (path: string) => (process.platform === "win32" ? path.toLowerCase() : path);
+  const scopes = new Map<string, Node[] | undefined>();
+  for (const node of nodes)
+    for (const { folder } of node.scopes) scopes.set(keyOf(resolve(folder)), undefined);
+  const chainOf = (file: string) => {
+    let path = keyOf(resolve(root, file));
+    while (!scopes.has(path)) {
+      const parent = dirname(path);
+      if (parent === path) return [];
+      path = parent;
+    }
+    let chain = scopes.get(path);
+    if (!chain) {
+      chain = reach(nodes, path).map((entry) => entry.node);
+      scopes.set(path, chain);
+    }
+    return chain;
+  };
   return {
     files,
     chainFor: (file) => chainOf(file).map((node) => node.file),
