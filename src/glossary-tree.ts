@@ -1,6 +1,6 @@
 // A glossary per folder: each `.agents/glossary.md` applies to its folder's subtree and the folders its
 // `Covers` names, and a file's corpus merges the glossaries that reach it, from the root to the nearest.
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { globSync } from "tinyglobby";
 import { defineCorpus } from "./corpus.ts";
 import { glossaryPath, loadGlossary, noGlossary, readGlossaryFile } from "./glossary.ts";
@@ -10,7 +10,7 @@ import {
   type GlossaryLayer,
   type GlossaryProblem,
 } from "./glossary-text.ts";
-import { isInside, toPosix } from "./posix.ts";
+import { toPosix } from "./posix.ts";
 import type { Corpus, Term } from "./types.ts";
 import { phraseKey, termKey } from "./words.ts";
 
@@ -56,7 +56,7 @@ interface Node {
   file: string;
   layer: GlossaryLayer;
   /** The folders the glossary applies to: its own, then each one `Covers` names. */
-  scopes: { folder: string; depth: number }[];
+  folders: string[];
 }
 
 function discover(root: string): string[] {
@@ -73,32 +73,38 @@ function discover(root: string): string[] {
 
 function nodeOf(root: string, file: string, layer: GlossaryLayer): Node {
   const own = dirname(dirname(file));
-  const folders = [own, ...layer.covers.map((folder) => join(root, folder))];
-  return {
-    file,
-    layer,
-    scopes: folders.map((folder) => {
-      const path = relative(root, folder);
-      return { folder, depth: path === "" ? 0 : path.split(sep).length };
-    }),
-  };
+  return { file, layer, folders: [own, ...layer.covers.map((folder) => join(root, folder))] };
+}
+
+const folderKey = (path: string): string => {
+  const folder = resolve(path);
+  return process.platform === "win32" ? folder.toLowerCase() : folder;
+};
+
+/** The glossaries that name each folder, by `folderKey`, in the order of `nodes`. */
+function byFolder(nodes: readonly Node[]): Map<string, Set<Node>> {
+  const scopes = new Map<string, Set<Node>>();
+  for (const node of nodes)
+    for (const folder of node.folders) {
+      const key = folderKey(folder);
+      scopes.set(key, (scopes.get(key) ?? new Set()).add(node));
+    }
+  return scopes;
 }
 
 /**
- * The glossaries that reach `path`, each at the depth of the deepest of its folders that holds it, from
- * the shallowest; glossaries above the deepest `Parent: none` are cut.
+ * The glossaries that reach the folder `key`, one list per folder from the shallowest to `key` itself. Each
+ * is in the list of its deepest folder, and the folders above the deepest `Parent: none` are cut.
  */
-function reach(nodes: readonly Node[], path: string): { node: Node; depth: number }[] {
-  const reached = nodes
-    .flatMap((node) => {
-      const depths = node.scopes
-        .filter((scope) => isInside(scope.folder, path))
-        .map((scope) => scope.depth);
-      return depths.length > 0 ? [{ node, depth: Math.max(...depths) }] : [];
-    })
-    .sort((a, b) => a.depth - b.depth);
-  const cut = reached.findLast((entry) => entry.node.layer.fresh)?.depth ?? 0;
-  return reached.filter((entry) => entry.depth >= cut);
+function reach(scopes: ReadonlyMap<string, ReadonlySet<Node>>, key: string): Node[][] {
+  const levels: Node[][] = [];
+  const reached = new Set<Node>();
+  for (let folder = key; ; folder = dirname(folder)) {
+    const level = [...(scopes.get(folder) ?? [])].filter((node) => !reached.has(node));
+    for (const node of level) reached.add(node);
+    levels.unshift(level);
+    if (level.some((node) => node.layer.fresh) || folder === dirname(folder)) return levels;
+  }
 }
 
 const avoidWords = (term: Term): string[] =>
@@ -151,22 +157,20 @@ export function fromGlossaries(options: { root?: string | URL } = {}): GlossaryT
   if (files.length === 0) throw noGlossary(join(root, DEFAULT_GLOSSARY));
   const nodes = files.map((file) => nodeOf(root, file, loadGlossary(file).layer));
   const corpora = new Map<string, Corpus>();
-  // A chain can only change at a glossary folder or a path named in Covers.
-  const keyOf = (path: string) => (process.platform === "win32" ? path.toLowerCase() : path);
-  const scopes = new Map<string, Node[] | undefined>();
-  for (const node of nodes)
-    for (const { folder } of node.scopes) scopes.set(keyOf(resolve(folder)), undefined);
+  const scopes = byFolder(nodes);
+  const chains = new Map<string, Node[]>();
   const chainOf = (file: string) => {
-    let path = keyOf(resolve(root, file));
+    // A chain can only change at a glossary folder or a path named in Covers.
+    let path = folderKey(resolve(root, file));
     while (!scopes.has(path)) {
       const parent = dirname(path);
       if (parent === path) return [];
       path = parent;
     }
-    let chain = scopes.get(path);
+    let chain = chains.get(path);
     if (!chain) {
-      chain = reach(nodes, path).map((entry) => entry.node);
-      scopes.set(path, chain);
+      chain = reach(scopes, path).flat();
+      chains.set(path, chain);
     }
     return chain;
   };
@@ -186,15 +190,32 @@ export function fromGlossaries(options: { root?: string | URL } = {}): GlossaryT
   };
 }
 
-/** The own terms a chain leaves in effect, by key, with the glossary that defines each. */
-function inherited(chain: readonly { node: Node }[]): Map<string, { node: Node; term: Term }> {
-  const terms = new Map<string, { node: Node; term: Term }>();
-  for (const { node } of chain) {
+/** An own term and the glossary that defines it. */
+interface Defined {
+  node: Node;
+  term: Term;
+}
+
+/** The own terms a chain leaves in effect, by key, and those that avoid each phrase, by phrase key. */
+interface Inherited {
+  terms: Map<string, Defined>;
+  avoiders: Map<string, Set<Defined>>;
+}
+
+function inherited(chain: readonly Node[]): Inherited {
+  const terms = new Map<string, Defined>();
+  for (const node of chain) {
     for (const term of node.layer.own.terms)
       for (const key of dropKeys(term, terms)) terms.delete(key);
     for (const term of node.layer.own.terms) terms.set(termKey(term.term), { node, term });
   }
-  return terms;
+  const avoiders = new Map<string, Set<Defined>>();
+  for (const defined of terms.values())
+    for (const word of avoidWords(defined.term)) {
+      const key = phraseKey(word);
+      avoiders.set(key, (avoiders.get(key) ?? new Set()).add(defined));
+    }
+  return { terms, avoiders };
 }
 
 /**
@@ -208,26 +229,26 @@ export function doctorGlossaries(options: { root?: string | URL } = {}): {
 } {
   const root = glossaryPath(options.root ?? ".");
   const shown = (file: string) => toPosix(relative(root, file));
-  const nodes: Node[] = [];
+  const reportOf = new Map<Node, GlossaryReport>();
   const reports = discover(root).map((file) => {
     const { problems, fixed, layer } = readGlossaryFile(file, true);
-    if (layer) nodes.push(nodeOf(root, file, layer));
-    return { file, problems, ...(fixed === undefined ? {} : { fixed }) };
+    const report = { file, problems, ...(fixed === undefined ? {} : { fixed }) };
+    if (layer) reportOf.set(nodeOf(root, file, layer), report);
+    return report;
   });
+  const scopes = byFolder([...reportOf.keys()]);
+  // Sibling folders have the same glossaries above them.
+  const inheritedBy = new Map<string, Inherited>();
   const overrides: GlossaryOverride[] = [];
   const seen = new Set<string>();
-  for (const node of nodes) {
-    const report = reports.find((entry) => entry.file === node.file)!;
+  for (const [node, report] of reportOf) {
     const line = (term: Term) => node.layer.lines.get(term)!;
     const ownKeys = new Set(node.layer.own.terms.map((term) => termKey(term.term)));
-    for (const scope of node.scopes) {
-      const reached = reach(nodes, scope.folder);
-      const before = reached.slice(
-        0,
-        reached.findIndex((entry) => entry.node === node),
-      );
-      for (const { node: other, depth } of before) {
-        if (depth !== scope.depth) continue;
+    for (const folder of node.folders) {
+      const levels = reach(scopes, folderKey(folder));
+      const nearest = levels.pop()!;
+      const sameDepth = nearest.slice(0, nearest.indexOf(node));
+      for (const other of sameDepth) {
         const theirs = new Set(other.layer.own.terms.map((term) => termKey(term.term)));
         for (const term of node.layer.own.terms) {
           const key = `${other.file}\n${node.file}\n${termKey(term.term)}`;
@@ -236,39 +257,42 @@ export function doctorGlossaries(options: { root?: string | URL } = {}): {
           report.problems.push({
             code: GLOSSARY_PROBLEMS.sameDepth,
             line: line(term),
-            why: `"${term.term}" is also a term of ${shown(other.file)}, and both glossaries reach ${shown(scope.folder) || "the root"} at the same depth, so neither is nearer.`,
+            why: `"${term.term}" is also a term of ${shown(other.file)}, and both glossaries reach ${shown(folder) || "the root"} at the same depth, so neither is nearer.`,
             fix: "Define the term in one of the two glossaries, or remove the `Covers` entry that makes them meet.",
             fixable: false,
             term: term.term,
           });
         }
       }
-      const terms = inherited(before);
+      const before = [...levels.flat(), ...sameDepth];
+      const chain = before.map((other) => other.file).join("\n");
+      const above = inheritedBy.get(chain) ?? inherited(before);
+      inheritedBy.set(chain, above);
+      const { terms, avoiders } = above;
       for (const term of node.layer.own.terms) {
-        const found: [GlossaryOverride["kind"], { node: Node; term: Term } | undefined][] = [
+        const found: [GlossaryOverride["kind"], Defined | undefined][] = [
           ["term", terms.get(termKey(term.term))],
           ...dropKeys(term, terms)
             .filter((key) => !ownKeys.has(key))
-            .map((key): [GlossaryOverride["kind"], { node: Node; term: Term } | undefined] => [
+            .map((key): [GlossaryOverride["kind"], Defined | undefined] => [
               "drop",
               terms.get(key),
             ]),
         ];
         if (!terms.has(termKey(term.term)))
-          for (const above of terms.values())
-            if (avoidWords(above.term).some((word) => phraseKey(word) === phraseKey(term.term)))
-              found.push(["unavoid", above]);
-        for (const [kind, above] of found) {
-          if (!above) continue;
+          for (const avoider of avoiders.get(phraseKey(term.term)) ?? [])
+            found.push(["unavoid", avoider]);
+        for (const [kind, over] of found) {
+          if (!over) continue;
           const override = {
             kind,
             file: node.file,
             line: line(term),
             term: term.term,
             over: {
-              file: above.node.file,
-              line: above.node.layer.lines.get(above.term)!,
-              term: above.term.term,
+              file: over.node.file,
+              line: over.node.layer.lines.get(over.term)!,
+              term: over.term.term,
             },
           };
           const key = JSON.stringify(override);
