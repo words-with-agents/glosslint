@@ -17,7 +17,7 @@ glosslint lints a product's vocabulary against one Markdown file, `.agents/gloss
 
 - The public API is `src/index.ts` plus the entries in `vite.config.ts` (`pack.entry`). A new subpath needs an entry there, an `exports` entry and a `typesVersions` entry in `package.json`. `test/dist.test.ts` checks the built package.
 - `test/example.test.ts` runs the CLI on `examples/basic`. Every output the README and docs show must match what it prints, so a changed message changes those docs.
-- `src/presets/tech-data.ts` is compared with `node_modules/case-police`. After bumping case-police, run `vp test presets-data -u`, then `test/tech-parity.test.ts`.
+- `src/presets/tech-data.ts` is compared with `node_modules/case-police`. After bumping case-police, run `vp test presets-data -u`, then `vp test run presets-data` to check parity against the regenerated preset.
 - `doctor --fix` must not change a byte on a second run and must not drop text. `test/cli/doctor.test.ts` pins both.
 - Oxlint JS plugins are alpha. The `src/oxlint.ts` entry and the `oxlint` peer range may change together.
 - The root `vite` devDependency aliases `@voidzero-dev/vite-plus-core`, at the version `vite-plus` pins. `@nuxt/kit` brings the real `vite`, and without the alias `eslint-vitest-rule-tester` gets a second vitest, so every rule test fails with "expect.soft() can only be used inside a test". Bump it with `vite-plus`.
@@ -28,7 +28,7 @@ glosslint lints a product's vocabulary against one Markdown file, `.agents/gloss
 | ------------------------------- | ------------------------------------------------------------- |
 | One module or rule              | `pnpm test run test/<file>.test.ts`                           |
 | Glossary format or `doctor`     | `pnpm test run test/glossary.test.ts test/cli/doctor.test.ts` |
-| Preset data                     | `pnpm test run presets-data tech-parity`                      |
+| Preset data                     | `pnpm test run presets-data`                                  |
 | Lint and format changed files   | `vp check --fix <files>`                                      |
 | Types                           | `pnpm typecheck`                                              |
 | Lint, format and types          | `pnpm check`                                                  |
