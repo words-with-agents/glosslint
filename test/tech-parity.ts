@@ -1,20 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { buildRegex, replaceCore } from "case-police";
 import { describe, expect, it } from "vite-plus/test";
 import { createMatcher } from "../src/matcher.ts";
 import tech from "../src/presets/tech.ts";
 import { termKey } from "../src/words.ts";
+import { dicts } from "./case-police.ts";
 
 // Every case-police 2.2.1 entry, written four ways inside a sentence, fixed by glosslint and by case-police itself.
-const dictDir = new URL("../node_modules/case-police/dict/", import.meta.url);
-const dicts = Object.fromEntries(
-  readdirSync(dictDir)
-    .filter((file) => file.endsWith(".json"))
-    .map((file) => [
-      file.replace(/\.json$/, ""),
-      JSON.parse(readFileSync(new URL(file, dictDir), "utf8")) as Record<string, string>,
-    ]),
-);
 const entries = Object.entries(dicts).flatMap(([dict, words]) =>
   Object.entries(words).map(([key, canonical]) => ({ dict, key, canonical })),
 );
@@ -69,6 +60,10 @@ describe("tech preset parity with case-police 2.2.1", () => {
       ),
     ).toEqual({ softwares: 309, abbreviates: 118, brands: 30, general: 18, products: 13 });
     expect(entries).toHaveLength(488);
+  });
+
+  it("keeps every lookup when combining the dictionaries", () => {
+    expect(Object.keys(dictionary)).toHaveLength(entries.length);
   });
 
   it("covers every entry with a term of the same key, or an allowed spelling", () => {

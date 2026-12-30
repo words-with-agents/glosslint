@@ -1,23 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import inclusive from "../src/presets/inclusive.ts";
 import tech from "../src/presets/tech.ts";
 import type { Term } from "../src/types.ts";
-
-const dictDir = new URL("../node_modules/case-police/dict/", import.meta.url);
-const dicts = Object.fromEntries(
-  readdirSync(dictDir)
-    .filter((file) => file.endsWith(".json"))
-    .map((file) => [
-      file.replace(/\.json$/, ""),
-      JSON.parse(readFileSync(new URL(file, dictDir), "utf8")) as Record<string, string>,
-    ]),
-);
-
-const { version } = JSON.parse(readFileSync(new URL("../package.json", dictDir), "utf8")) as {
-  version: string;
-};
+import { dicts, version } from "./case-police.ts";
+import "./tech-parity.ts";
 
 const key = (text: string) => text.toLowerCase().replace(/[\s._-]+/g, "");
 const duplicates = (keys: string[]) => keys.filter((k, i) => keys.indexOf(k) !== i);
