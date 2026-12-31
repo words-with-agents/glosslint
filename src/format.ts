@@ -2,7 +2,15 @@ import { createStyle } from "readerly/color";
 import { tree } from "readerly/tree";
 import type { GlossaryProblem } from "./glossary-text.ts";
 import { capitalise } from "./words.ts";
-import type { CliFinding, CliReport, Finding, FindingCode, Term, TermSummary } from "./types.ts";
+import type {
+  CliFinding,
+  CliReport,
+  Finding,
+  FindingCode,
+  Fix,
+  Term,
+  TermSummary,
+} from "./types.ts";
 
 /** Options for `formatFinding` and `formatFindings`. */
 export interface FormatOptions {
@@ -28,6 +36,12 @@ function termLine(term: Term | TermSummary): string {
   return `${term.term}, ${lowered}`;
 }
 
+/** The replacement and, for a CLI finding, how the text around it reads once fixed. */
+export function fixLine(fix: Fix | NonNullable<CliFinding["fix"]>): string {
+  const result = "result" in fix ? `: "${fix.result}"` : "";
+  return `${FIX_VERBS[fix.kind]} "${fix.replace}"${result}`;
+}
+
 /** One finding in the nostics tree format: the headline, then why, fix, term and see. */
 export function formatFinding(finding: Finding | CliFinding, options: FormatOptions = {}): string {
   const style = createStyle(options.color ?? false);
@@ -37,10 +51,7 @@ export function formatFinding(finding: Finding | CliFinding, options: FormatOpti
   const headline = `${style("red", `[${finding.code}]`)} "${finding.text}" ${isCliFinding(finding) ? "in" : "at"} ${style("cyan", where)}`;
   const lines: Array<[string, string]> = [];
   if (finding.why) lines.push(["why", capitalise(finding.why.trim().replace(/\s+/g, " "))]);
-  if (finding.fix) {
-    const result = "result" in finding.fix ? `: "${String(finding.fix.result).trim()}"` : "";
-    lines.push(["fix", `${FIX_VERBS[finding.fix.kind]} "${finding.fix.replace}"${result}`]);
-  }
+  if (finding.fix) lines.push(["fix", fixLine(finding.fix)]);
   lines.push(["term", termLine(finding.term)]);
   if (finding.see) lines.push(["see", finding.see]);
   return tree(headline, lines, style);

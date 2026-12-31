@@ -12,7 +12,7 @@ A finding names the finding code, matched text, message and term. Its `why`, `te
 
 A CLI report (`CliReport`) is the `{ findings, summary }` object printed by `glosslint check --format json`. `summary` counts `files`, `findings` and each code. With `--fix`, `summary.fixed` counts edits written and `findings` lists what remains.
 
-Without `--format json`, `glosslint check` prints a tree starting with `[CODE] "text" in file:line:column`, a `term` branch, optional `why`, `fix` and `see` branches, and a summary line. In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
+For a person, `glosslint check` prints a tree starting with `[CODE] "text" in file:line:column`, a `term` branch, optional `why`, `fix` and `see` branches, and a summary line. In [`examples/basic`](https://github.com/words-with-agents/glosslint/tree/main/examples/basic):
 
 ```sh
 npx glosslint check docs/guide/riding.md --format json
@@ -74,7 +74,7 @@ npx glosslint check docs/guide/riding.md --format json
 
 ## Fields
 
-`CliFinding` adds file positions, `fix.result` (a replacement preview with whitespace collapsed and trimmed) and `TermSummary` (`Pick<Term, "term" | "description" | "nuance">`) to a matcher `Finding`.
+`CliFinding` adds file positions, `fix.result` (the fixed text with up to 80 characters of its line on each side, `…` where it is cut, and whitespace collapsed) and `TermSummary` (`Pick<Term, "term" | "description" | "nuance">`) to a matcher `Finding`.
 
 | Field | Meaning |
 | --- | --- |

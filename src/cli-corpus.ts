@@ -15,6 +15,8 @@ export interface CliIo {
   stderr: (text: string) => void;
   /** The automatic color default, used when neither color flag is given. */
   color?: boolean;
+  /** Whether a coding agent reads the output, so `check` prints for one unless `--format` says otherwise. */
+  agent?: () => Promise<boolean>;
 }
 
 /** Options every command takes. */

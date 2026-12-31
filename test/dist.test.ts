@@ -18,6 +18,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pkg = JSON.parse(readFileSync(`${root}package.json`, "utf8"));
+// `check` prints for an agent when one runs it, and these tests read what a person gets.
+process.env.AI_AGENT = "0";
+
 const colorEnv = { ...process.env, NO_COLOR: undefined, FORCE_COLOR: undefined, TERM: "xterm" };
 
 function checkColor(env: NodeJS.ProcessEnv, args: string[], isTTY = false) {
@@ -198,6 +201,11 @@ describe("dist", { timeout: 60_000 }, () => {
     expect(readFileSync(`${root}${pkg.bin.glosslint}`, "utf8")).toMatch(
       /^#!\/usr\/bin\/env node\n/,
     );
+  });
+
+  it("prints one line per finding when a coding agent runs check", () => {
+    expect(checkColor({ AI_AGENT: "codex" }, []).stdout).toMatch(/^glosslint: failed\. /);
+    expect(checkColor({}, []).stdout).toMatch(/^\[GLOSSLINT_/);
   });
 
   it("honors flags, environment settings, and stdout when choosing color", () => {

@@ -40,7 +40,8 @@ Without write flags (`--fix` or `--update-baseline`), `glosslint check` is read-
 | `[...paths]` | Mix of files, folders and globs. Missing literal path triggers `"<path>" does not exist.` Deduplicates absolute paths and sorts by display path. |
 | Folder walk and `--ext <list>` | Folder walks select `.md`, `.mdx` and `.txt`. Both folder walks and globs skip `node_modules` and `.git`. `--ext md,mdx` filters folders only (explicit files and globs bypass it), trims whitespace, strips one leading dot and errors with `--ext is empty.` if none remain. Explicit `.markdown` files parse as Markdown though folder walks omit them by default. |
 | Glossary exclusion | Directly loaded glossaries are skipped even by explicit path, symlink or hard link. `--corpus` excludes no glossary by name. |
-| `--format <text\|json>` | Default `text`. Invalid values trigger `Use --format text or --format json.` ([Findings and fixes](/guide/findings)). |
+| `--format <text\|agent\|json>` | Default `agent` when a [coding agent](/guide/agents#review-edits-and-rerun) runs the command, else `text`. Invalid values trigger `Use --format text, --format agent or --format json.` ([Findings and fixes](/guide/findings)). |
+| `--full` | Prints every finding in the `agent` format, past its 8,000-character limit. |
 | `--fix` | Writes eligible autofixes in up to ten passes ([Fixing findings](#fixing-findings)). |
 | `--baseline [file]` | Suppresses findings recorded in `.agents/glossary-baseline.json` or `<file>`. |
 | `--update-baseline [file]` | Replaces the full snapshot at `.agents/glossary-baseline.json` or `<file>` and exits `0`. |

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { fixFileText } from "../../src/check-text.ts";
-import { checkFileText, maskMarkdown } from "../../src/cli.ts";
+import { checkFileText, main, maskMarkdown } from "../../src/cli.ts";
 import { createMatcher } from "../../src/matcher.ts";
 import type { CliReport } from "../../src/types.ts";
 import { defineCorpus } from "../../src/corpus.ts";
@@ -159,6 +159,77 @@ describe("glosslint check", () => {
     ]);
   });
 
+  it("shows only the text around a fix on a long line", () => {
+    const words = "one two three four five six seven eight nine ten ".repeat(20);
+    const [finding] = checkFileText(createMatcher(bike), `${words}e-bike ${words}\n`, "a.txt");
+    expect(finding!.fix!.result).toBe(
+      "…five six seven eight nine ten one two three four five six seven eight nine ten eBike one two three four five six seven eight nine ten one two three four five six…",
+    );
+    const [emoji] = checkFileText(createMatcher(bike), `x${"😀".repeat(99)} e-bike\n`, "a.txt");
+    expect(emoji!.fix!.result.isWellFormed()).toBe(true);
+  });
+
+  it("keeps the parent glossary on output-only reruns of a bare check", async () => {
+    const cwd = join(glossaryDir, "docs");
+    expect(await run(["--format=text"], cwd)).toEqual(await run([], cwd));
+    const json = await run(["--format", "json"], cwd);
+    expect(await run(["--format", "json", "--color"], cwd)).toEqual(json);
+    expect(await run(["--format", "json", "--no-color"], cwd)).toEqual(json);
+    expect(json.code).toBe(1);
+    expect(JSON.parse(json.stdout).summary.findings).toBeGreaterThan(0);
+    expect((await run(["check", "--format", "json"], cwd)).code).toBe(2);
+  });
+
+  it("reports a 200 KB line with thousands of findings", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-long-line-"));
+    try {
+      writeFileSync(join(dir, "terms.md"), "# Glossary\n\n## Checkout\n");
+      writeFileSync(join(dir, "a.md"), `${"Open the check-out page now. ".repeat(7200)}\n`);
+      const args = ["check", "a.md", "--glossary", "terms.md"];
+      const json = await run([...args, "--format", "json"], dir);
+      expect((JSON.parse(json.stdout) as CliReport).summary.findings).toBe(7200);
+      expect((await run(args, dir)).stdout).toContain("7200 findings in 1 of 1 file.");
+      const agent = await run([...args, "--format", "agent"], dir);
+      expect(agent.stdout.length).toBeLessThanOrEqual(8000);
+      expect(agent.stdout).toMatch(
+        /^glosslint: failed\. 7200 errors in 1 of 1 file\.\n[^]*\nhidden: \d+ error\. rerun: glosslint check a\.md --glossary terms\.md --full, or /,
+      );
+      const many = await run(
+        [...args, ...Array<string>(1000).fill("a.md"), "--format", "agent"],
+        dir,
+      );
+      expect(many.stdout.length).toBeLessThanOrEqual(8000);
+      expect(many.stdout).toContain("Repeat the original command with --full.");
+      const full = await run([...args, "--format", "agent", "--full"], dir);
+      expect(full.stdout.trimEnd().split("\n")).toHaveLength(7201);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("prints for an agent when one reads the output and no format is given", async () => {
+    let stdout = "";
+    const io = {
+      cwd: bikeDir,
+      stdout: (text: string) => (stdout += text),
+      stderr: () => {},
+      agent: async () => true,
+    };
+    const args = ["check", "docs/notes.txt", "--corpus", "corpus.ts"];
+    expect(await main(args, io)).toBe(1);
+    expect(stdout).toBe(
+      `glosslint: failed. 1 error in 1 of 1 file.
+error GLOSSLINT_TERM docs/notes.txt:2:24 "re-charge point" is spelled "recharge point". fix: Change to "recharge point": "Old receipts still say recharge point."
+`,
+    );
+    stdout = "";
+    await main([...args, "--format", "text"], io);
+    expect(stdout).toMatch(/^\[GLOSSLINT_TERM\]/);
+    stdout = "";
+    expect(await main(["check", "docs/clean.md", "--corpus", "corpus.ts"], io)).toBe(0);
+    expect(stdout).toBe("glosslint: ok. no problems in 1 file.\n");
+  });
+
   it("colors the tree with --color", async () => {
     const { stdout } = await run(["docs/notes.txt", "--color"]);
     expect(stdout).toContain("\u001B[31m[GLOSSLINT_TERM]\u001B[39m");
@@ -178,7 +249,8 @@ describe("glosslint check", () => {
     expect(await run(["--format", "xml"])).toEqual({
       code: 2,
       stdout: "",
-      stderr: '[GLOSSLINT_USAGE] --format is "xml".\n╰▶ fix: Use --format text or --format json.\n',
+      stderr:
+        '[GLOSSLINT_USAGE] --format is "xml".\n╰▶ fix: Use --format text, --format agent or --format json.\n',
     });
     const missing = await run(["nowhere"]);
     expect(missing.code).toBe(2);

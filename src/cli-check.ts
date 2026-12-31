@@ -22,7 +22,7 @@ import {
   useColor,
 } from "./cli-corpus.ts";
 import type { CliIo, CommandOptions, LoadedCorpus } from "./cli-corpus.ts";
-import { formatFindings, formatFixed, toJson } from "./format.ts";
+import { fixLine, formatFindings, formatFixed, toJson } from "./format.ts";
 import { GlosslintConfigError } from "./errors.ts";
 import { DEFAULT_GLOSSARY } from "./glossary.ts";
 import { createMatcher } from "./matcher.ts";
@@ -37,8 +37,10 @@ const FILE_CONCURRENCY = 16;
 
 /** Options of `glosslint check`. */
 export interface CheckOptions extends CommandOptions {
-  /** `text` (default) or `json`. */
+  /** `text`, `agent` or `json`. Default: `agent` when a coding agent reads the output, else `text`. */
   format?: string;
+  /** The arguments given, for the commands the `agent` format says to rerun and its `--full`. */
+  argv?: readonly string[];
   /** File extensions read in folders, comma-separated. Default: `md,mdx,txt`. */
   ext?: string;
   /** Write every autofix into the files, then report what is left. */
@@ -225,8 +227,68 @@ async function checkWithMatchers(
   return { findings, fixed, fixedFiles };
 }
 
+async function checkFormat(options: CheckOptions, io: CliIo): Promise<"text" | "agent" | "json"> {
+  const format = options.format ?? ((await io.agent?.()) ? "agent" : "text");
+  if (format !== "text" && format !== "agent" && format !== "json")
+    throw usage(`--format is "${format}".`, "Use --format text, --format agent or --format json.");
+  return format;
+}
+
+/** Prints the findings with readerly: the verdict first, one line each, within its character budget. */
+async function printForAgent(
+  findings: readonly CliFinding[],
+  run: {
+    files: number;
+    fixed?: number;
+    fixedFiles?: number;
+    baselined?: { suppressed: number; stale: number };
+  },
+  options: CheckOptions,
+  io: CliIo,
+): Promise<void> {
+  const { createOut } = await import("readerly/out");
+  const { DEFAULT_REPORT_BUDGET } = await import("readerly/budget");
+  function write(report: string): void {
+    // When the two rerun commands alone overflow, readerly hides every finding.
+    if (
+      report.length > DEFAULT_REPORT_BUDGET &&
+      report.startsWith("hidden:", report.indexOf("\n") + 1)
+    ) {
+      io.stdout(`${report.split(". rerun:", 1)[0]}. Repeat the original command with --full.\n`);
+      return;
+    }
+    io.stdout(report);
+  }
+  const withFiles = new Set(findings.map((finding) => finding.file)).size;
+  const read = count(run.files, "file");
+  const out = createOut({
+    tool: "glosslint",
+    // `checkFormat` already chose the format, so neither detection nor GLOSSLINT_FORMAT may change it.
+    argv: ["--format", "agent", ...(options.argv ?? [])],
+    io: { env: {}, stdout: { write }, stderr: { write: io.stderr } },
+    summary: () =>
+      [
+        findings.length > 0 ? `in ${withFiles} of ${read}` : `in ${read}`,
+        ...(run.fixed ? [`fixed ${run.fixed} in ${count(run.fixedFiles ?? 0, "file")}`] : []),
+        ...(run.baselined
+          ? [`baseline: ${run.baselined.suppressed} suppressed, ${run.baselined.stale} stale`]
+          : []),
+      ].join("; "),
+  });
+  for (const finding of findings)
+    out.error({
+      code: finding.code,
+      message: finding.message,
+      file: finding.file,
+      line: finding.line,
+      column: finding.column,
+      ...(finding.fix ? { fix: fixLine(finding.fix) } : {}),
+    });
+  out.end();
+}
+
 /**
- * `glosslint check`: reports every finding in the files, as text or JSON, and with `fix` first writes
+ * `glosslint check`: reports every finding in the files, for a person, an agent or a program, and with `fix` first writes
  * every autofix into them. Exits 1 on findings left.
  */
 export async function runCheck(
@@ -234,9 +296,7 @@ export async function runCheck(
   options: CheckOptions,
   io: CliIo,
 ): Promise<number> {
-  const format = options.format ?? "text";
-  if (format !== "text" && format !== "json")
-    throw usage(`--format is "${format}".`, "Use --format text or --format json.");
+  const format = await checkFormat(options, io);
   const extensions = parseExtensions(options.ext);
   const loaded = await loadCorpus(io.cwd, options);
   const updateTo =
@@ -287,6 +347,13 @@ export async function runCheck(
     const report = toJson(findings, files.length, options.fix ? fixed : undefined);
     if (baselined) report.summary.baseline = baselined;
     io.stdout(`${JSON.stringify(report, null, 2)}\n`);
+  } else if (format === "agent") {
+    await printForAgent(
+      findings,
+      { files: files.length, fixed, fixedFiles, baselined },
+      options,
+      io,
+    );
   } else {
     const color = useColor(options, io);
     io.stdout(
@@ -324,7 +391,8 @@ function firstCheckRoot(cwd: string): string {
   }
 }
 
-export async function runFirstCheck(io: CliIo): Promise<number> {
+export async function runFirstCheck(options: CheckOptions, io: CliIo): Promise<number> {
+  const format = await checkFormat(options, io);
   const { fromGlossaries } = await import("./glossary-tree.ts");
   const tree = (() => {
     try {
@@ -372,7 +440,11 @@ export async function runFirstCheck(io: CliIo): Promise<number> {
     },
     false,
   );
-  io.stdout(`${formatFindings(findings, { color: useColor({}, io), files: files.length })}
-`);
+  if (format === "json") io.stdout(`${JSON.stringify(toJson(findings, files.length), null, 2)}\n`);
+  else if (format === "agent") await printForAgent(findings, { files: files.length }, options, io);
+  else
+    io.stdout(
+      `${formatFindings(findings, { color: useColor(options, io), files: files.length })}\n`,
+    );
   return findings.length > 0 ? 1 : 0;
 }
