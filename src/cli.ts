@@ -240,6 +240,7 @@ function defaultIo(): CliIo {
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),
     color: automaticColor(),
+    agent: async () => (await import("readerly/detect")).detect().reader === "agent",
   };
 }
 
@@ -264,7 +265,8 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
     .alias("check")
     .option("--glossary <path>", glossaryOption)
     .option("--corpus <module>", corpusOption)
-    .option("--format <format>", "Output format: text or json", { default: "text" })
+    .option("--format <format>", "Output format: text, agent or json (default: by reader)")
+    .option("--full", "Print every finding to an agent, past its 8,000-character budget")
     .option("--ext <list>", "Extensions read in folders, comma-separated (default: md,mdx,txt)")
     .option("--fix", "Write every finding with one replacement into the files")
     .option(
@@ -276,7 +278,11 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
     .action((paths: string[], options: CheckOptions) => {
       run = async () => {
         const { runCheck, runFirstCheck } = await import("./cli-check.ts");
-        return argv.length === 0 ? runFirstCheck(io) : runCheck(paths, options, io);
+        const given = { ...options, argv };
+        // The first check's agent output says to rerun it with --full.
+        return argv.every((arg) => arg === "--full")
+          ? runFirstCheck(given, io)
+          : runCheck(paths, given, io);
       };
     });
 

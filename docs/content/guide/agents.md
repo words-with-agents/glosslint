@@ -51,7 +51,14 @@ No problems in .agents/glossary.md.
 
 ## Review edits and rerun
 
-Pass `--format json` to `glosslint check` when an agent parses findings. Act on each finding's [fix kind](/guide/findings#fix-kinds). Let your runner apply safe autofixes, automatic spelling or casing edits, then reread remaining findings. Read `why` and `term.nuance` before applying a suggestion or a [guessed `context` edit](/guide/casing#how-glosslint-picks-a-text-kind). For a rename, an identifier change glosslint never applies automatically, update every caller yourself.
+When a coding agent runs `glosslint check`, it gets one line per finding, up to 8,000 characters. [readerly](https://readerly.wordswithagents.com/guide/readers) detects the agent, and `--format text` turns this off:
+
+```txt [Output]
+glosslint: failed. 1 error in 1 of 1 file.
+error GLOSSLINT_AVOID docs/ride.md:1:24 Use "dock" instead of "rack". Racks are unpowered. Dock: A powered stand where one bike is locked. fix: Use "dock": "Return the bike to any dock."
+```
+
+A `hidden:` line counts the findings left out and names the command that prints them all. Pass `--format json` when a program parses the findings. Act on each finding's [fix kind](/guide/findings#fix-kinds). Let your runner apply safe autofixes, automatic spelling or casing edits, then reread remaining findings. Read `why` and `term.nuance` before applying a suggestion or a [guessed `context` edit](/guide/casing#how-glosslint-picks-a-text-kind). For a rename, an identifier change glosslint never applies automatically, update every caller yourself.
 
 After updating `docs/ride.md`, rerun `lint:terms`:
 

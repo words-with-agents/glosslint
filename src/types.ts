@@ -183,7 +183,7 @@ export interface CliFinding extends Omit<Finding, "fix" | "term"> {
   line: number;
   /** 1-based column of `start`. */
   column: number;
-  /** The replacement, with `result`, the line as it reads once fixed. */
+  /** The replacement, with `result`, the line around it as it reads once fixed. */
   fix?: Fix & { result: string };
   /** The term's name, description and nuance. */
   term: TermSummary;

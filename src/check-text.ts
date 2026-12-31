@@ -440,6 +440,24 @@ export function fixFileText(
   return { text, fixed, findings: checkFileText(matcher, text, file, options) };
 }
 
+/** How much of the line `fix.result` keeps on each side: a minified line repeated per finding runs out of memory. */
+const FRAGMENT_SIDE = 80;
+
+/** The line as it reads once fixed, cut between words to what is around the fix, with `…` at each cut. */
+function fixedFragment(
+  replace: string,
+  at: { text: string; start: number; end: number; lineStart: number; lineEnd: number },
+): string {
+  const from = Math.max(at.lineStart, at.start - FRAGMENT_SIDE);
+  const to = Math.min(at.lineEnd, at.end + FRAGMENT_SIDE);
+  let before = at.text.slice(from, at.start);
+  let after = at.text.slice(at.end, to);
+  // With no space to cut at, the cut may still not split a surrogate pair.
+  if (from > at.lineStart) before = `…${before.replace(/^\S*\s+|^[\uDC00-\uDFFF]/, "")}`;
+  if (to < at.lineEnd) after = `${after.replace(/\s+\S*$|[\uD800-\uDBFF]$/, "")}…`;
+  return (before + replace + after).replace(/\s+/g, " ").trim();
+}
+
 function toCliFinding(
   finding: Finding,
   at: {
@@ -453,11 +471,7 @@ function toCliFinding(
   },
 ): CliFinding {
   const { fix, term, start: _start, end: _end, ...rest } = finding;
-  const result = fix
-    ? (at.text.slice(at.lineStart, at.start) + fix.replace + at.text.slice(at.end, at.lineEnd))
-        .replace(/\s+/g, " ")
-        .trim()
-    : undefined;
+  const result = fix ? fixedFragment(fix.replace, at) : undefined;
   return {
     code: rest.code,
     file: at.file,
