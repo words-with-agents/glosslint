@@ -283,6 +283,8 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
         return argv.every(
           (arg, i) =>
             arg === "--full" ||
+            arg === "--color" ||
+            arg === "--no-color" ||
             arg === "--format" ||
             arg.startsWith("--format=") ||
             argv[i - 1] === "--format",

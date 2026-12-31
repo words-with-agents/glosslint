@@ -173,6 +173,8 @@ describe("glosslint check", () => {
     const cwd = join(glossaryDir, "docs");
     expect(await run(["--format=text"], cwd)).toEqual(await run([], cwd));
     const json = await run(["--format", "json"], cwd);
+    expect(await run(["--format", "json", "--color"], cwd)).toEqual(json);
+    expect(await run(["--format", "json", "--no-color"], cwd)).toEqual(json);
     expect(json.code).toBe(1);
     expect(JSON.parse(json.stdout).summary.findings).toBeGreaterThan(0);
     expect((await run(["check", "--format", "json"], cwd)).code).toBe(2);
