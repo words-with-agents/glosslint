@@ -169,6 +169,15 @@ describe("glosslint check", () => {
     expect(emoji!.fix!.result.isWellFormed()).toBe(true);
   });
 
+  it("keeps the parent glossary on output-only reruns of a bare check", async () => {
+    const cwd = join(glossaryDir, "docs");
+    expect(await run(["--format=text"], cwd)).toEqual(await run([], cwd));
+    const json = await run(["--format", "json"], cwd);
+    expect(json.code).toBe(1);
+    expect(JSON.parse(json.stdout).summary.findings).toBeGreaterThan(0);
+    expect((await run(["check", "--format", "json"], cwd)).code).toBe(2);
+  });
+
   it("reports a 200 KB line with thousands of findings", async () => {
     const dir = mkdtempSync(join(tmpdir(), "glosslint-long-line-"));
     try {
@@ -183,6 +192,12 @@ describe("glosslint check", () => {
       expect(agent.stdout).toMatch(
         /^glosslint: failed\. 7200 errors in 1 of 1 file\.\n[^]*\nhidden: \d+ error\. rerun: glosslint check a\.md --glossary terms\.md --full, or /,
       );
+      const many = await run(
+        [...args, ...Array<string>(1000).fill("a.md"), "--format", "agent"],
+        dir,
+      );
+      expect(many.stdout.length).toBeLessThanOrEqual(8000);
+      expect(many.stdout).toContain("Repeat the original command with --full.");
       const full = await run([...args, "--format", "agent", "--full"], dir);
       expect(full.stdout.trimEnd().split("\n")).toHaveLength(7201);
     } finally {

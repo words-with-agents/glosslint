@@ -247,13 +247,25 @@ async function printForAgent(
   io: CliIo,
 ): Promise<void> {
   const { createOut } = await import("readerly/out");
+  const { DEFAULT_REPORT_BUDGET } = await import("readerly/budget");
+  function write(report: string): void {
+    // When the two rerun commands alone overflow, readerly hides every finding.
+    if (
+      report.length > DEFAULT_REPORT_BUDGET &&
+      report.startsWith("hidden:", report.indexOf("\n") + 1)
+    ) {
+      io.stdout(`${report.split(". rerun:", 1)[0]}. Repeat the original command with --full.\n`);
+      return;
+    }
+    io.stdout(report);
+  }
   const withFiles = new Set(findings.map((finding) => finding.file)).size;
   const read = count(run.files, "file");
   const out = createOut({
     tool: "glosslint",
     // `checkFormat` already chose the format, so neither detection nor GLOSSLINT_FORMAT may change it.
     argv: ["--format", "agent", ...(options.argv ?? [])],
-    io: { env: {}, stdout: { write: io.stdout }, stderr: { write: io.stderr } },
+    io: { env: {}, stdout: { write }, stderr: { write: io.stderr } },
     summary: () =>
       [
         findings.length > 0 ? `in ${withFiles} of ${read}` : `in ${read}`,

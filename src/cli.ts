@@ -279,8 +279,14 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
       run = async () => {
         const { runCheck, runFirstCheck } = await import("./cli-check.ts");
         const given = { ...options, argv };
-        // The first check's agent output says to rerun it with --full.
-        return argv.every((arg) => arg === "--full")
+        // Output-only reruns of a bare check must discover the same glossaries.
+        return argv.every(
+          (arg, i) =>
+            arg === "--full" ||
+            arg === "--format" ||
+            arg.startsWith("--format=") ||
+            argv[i - 1] === "--format",
+        )
           ? runFirstCheck(given, io)
           : runCheck(paths, given, io);
       };
