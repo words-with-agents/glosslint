@@ -406,12 +406,7 @@
     {
       "ruleId": "typescript/boundaries/no-inherited-key-lookup",
       "file": "src/format.ts",
-      "fingerprint": "b102ec715fa778161dab0d09d04f0308f5fc157f2755b848d8f12d412b5ff481"
-    },
-    {
-      "ruleId": "typescript/boundaries/no-inherited-key-lookup",
-      "file": "src/style.ts",
-      "fingerprint": "6776d865323cf9a6a8318d715ad820d5f7fba174a96112fe4394c28491604474"
+      "fingerprint": "2150a58d01214f105e59925cd0b1815b5df4da704c9f887cf968ca5e9774e929"
     },
     {
       "ruleId": "typescript/boundaries/no-inherited-key-lookup",
