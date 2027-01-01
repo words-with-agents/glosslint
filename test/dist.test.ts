@@ -346,4 +346,14 @@ describe("dist", { timeout: 60_000 }, () => {
     expect(files).toContain("dist/cli.mjs");
     expect(files).toContain("dist/presets/tech.d.mts");
   });
+
+  it("keeps runtime dependencies to readerly and leaves Comark's unused plugins out of the console bundle", () => {
+    expect(Object.keys(pkg.dependencies)).toEqual(["readerly"]);
+    const notice = readFileSync(join(root, "NOTICE"), "utf8");
+    for (const bundled of ["yaml", "scule", "cac", "tinyglobby", "fdir", "picomatch"])
+      expect(notice).toContain(bundled);
+    const consoleCode = readFileSync(join(root, "dist/console.mjs"), "utf8");
+    expect(consoleCode).not.toContain("autoCloseMarkdown");
+    expect(consoleCode).not.toContain("INCOMPLETE_LINK_PLACEHOLDER");
+  });
 });

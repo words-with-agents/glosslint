@@ -1,4 +1,13 @@
-import { chmodSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -270,6 +279,25 @@ error GLOSSLINT_TERM docs/notes.txt:2:24 "re-charge point" is spelled "recharge 
     expect(stdout).toBe("No findings in 1 file.\n");
     // Another glossary is a file like any other.
     expect((await run([".agents", ...kiosk], glossaryDir)).stdout).toBe("No findings in 1 file.\n");
+  });
+
+  it("checks files in a linked folder and leaves out a pattern that starts with !", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "glosslint-linked-"));
+    try {
+      for (const folder of ["shared", "docs"]) mkdirSync(join(dir, folder));
+      writeFileSync(join(dir, "shared", "guide.md"), "Ride an e-bike.\n");
+      writeFileSync(join(dir, "docs", "draft.md"), "Ride an e-bike.\n");
+      symlinkSync(join(dir, "shared"), join(dir, "docs", "linked"), "junction");
+      const corpus = ["--corpus", join(bikeDir, "corpus.ts")];
+      const all = await run(["docs/**/*.md", ...corpus], dir);
+      expect(all.stdout).toContain("docs/linked/guide.md");
+      expect(all.stdout).toContain("docs/draft.md");
+      const some = await run(["docs/**/*.md", "!docs/draft.md", ...corpus], dir);
+      expect(some.stdout).toContain("docs/linked/guide.md");
+      expect(some.stdout).not.toContain("docs/draft.md");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it.skipIf(process.getuid?.() === 0)(

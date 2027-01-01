@@ -74,6 +74,7 @@ export default defineConfig({
         /^@x18n\/core(\/|$)/,
         /^@nuxt\/(kit|schema|eslint)(\/|$)/,
       ],
+      onlyBundle: ["cac", "fdir", "picomatch", "scule", "tinyglobby", "yaml"],
     },
     fixedExtension: true,
     dts: true,
