@@ -149,6 +149,13 @@ export async function runPrint(options: PrintOptions, io: CliIo): Promise<number
   return 0;
 }
 
+function printCommand(options: CommandOptions): string {
+  const input = options.corpus ?? options.glossary;
+  if (input === undefined) return "glosslint print";
+  const value = /^[\w./@-]+$/u.test(input) ? input : `'${input.replaceAll("'", "'\\''")}'`;
+  return `glosslint print --${options.corpus === undefined ? "glossary" : "corpus"}=${value}`;
+}
+
 /** `glosslint explain`: what the corpus says about a word or phrase. Exits 1 when no term matches. */
 export async function runExplain(
   query: string,
@@ -162,7 +169,9 @@ export async function runExplain(
   const { corpus } = await loadCorpus(io.cwd, options);
   const matched = explainMatches(corpus, query).length > 0;
   const output = explain(forDisplay(corpus, io.cwd, displayPath), query);
-  io.stdout(matched ? `${output}\n` : `${output}\nRun \`glosslint print\` to list terms.\n`);
+  io.stdout(
+    matched ? `${output}\n` : `${output}\nRun \`${printCommand(options)}\` to list terms.\n`,
+  );
   return matched ? 0 : 1;
 }
 

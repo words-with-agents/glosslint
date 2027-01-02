@@ -23,7 +23,9 @@ export async function run(
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   let stdout = "";
   let stderr = "";
-  const named = args.some((arg) => arg === "--corpus" || arg === "--glossary" || arg === "doctor");
+  const named =
+    args.some((arg) => arg.startsWith("--corpus=") || arg.startsWith("--glossary=")) ||
+    args.some((arg) => arg === "--corpus" || arg === "--glossary" || arg === "doctor");
   const code = await main(cwd === bikeDir && !named ? [...args, "--corpus", "corpus.ts"] : args, {
     cwd,
     stdout: (text) => (stdout += text),
