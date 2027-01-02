@@ -246,7 +246,7 @@ async function printError(
     );
     return;
   }
-  if (format !== "text" && (await io.agent?.())) {
+  if (format === "agent" || (format === undefined && (await io.agent?.()))) {
     const lines = [`[${error.code}] ${error.why}`];
     if (error.term && !error.why.includes(`"${error.term}"`)) lines.push(`term: ${error.term}`);
     lines.push(`fix: ${error.fix}`);
@@ -314,7 +314,10 @@ export async function main(argv: readonly string[], givenIo?: CliIo): Promise<nu
     if (explicitColor !== undefined) return explicitColor;
     if (io.color === undefined && usingDefaultIo) {
       const { colorEnabled } = await import("readerly/color");
-      io.color = colorEnabled({ env: process.env, isTTY: process.stdout.isTTY === true });
+      // Glosslint gives NO_COLOR precedence over FORCE_COLOR.
+      io.color =
+        !process.env.NO_COLOR &&
+        colorEnabled({ env: process.env, isTTY: process.stdout.isTTY === true });
     }
     return io.color ?? false;
   };

@@ -168,6 +168,13 @@ describe("reader-aware error handling", () => {
     expect(parsed.error.fix).toBeTruthy();
   });
 
+  it("honors an explicit agent format outside an agent", async () => {
+    const { code, stdout, stderr } = await run(["check", "missing.md", "--format=agent"]);
+    expect(code).toBe(2);
+    expect(stdout).toBe("");
+    expect(stderr).toContain("\nfix: ");
+  });
+
   it("omits box-drawing trees on agent errors", async () => {
     const { main } = await import("../../src/cli.ts");
     let stdout = "";

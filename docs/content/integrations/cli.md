@@ -29,7 +29,7 @@ The CLI is not under package `exports`. Run it from the shell as `npx glosslint`
 | --- | --- |
 | `0` | Clean `check`, `--update-baseline` write, clean `doctor`, passing or empty `test`, matched `explain`, `print` or `export`. |
 | `1` | `check` findings (or findings left after `--fix`), remaining `doctor` problems, failing `test` example, or unmatched `explain`. |
-| `2` | Configuration, glossary-loading or usage error on stderr (invalid flags, bad `--format`, missing `explain` query or invalid baseline). |
+| `2` | Configuration, glossary-loading or usage error. Read stderr by default or the `error` object on stdout with `--format json`. |
 
 ## check
 
