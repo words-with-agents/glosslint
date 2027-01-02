@@ -9,7 +9,7 @@ icon: i-lucide-shield-alert
 
 A config error is a `GlosslintConfigError` (`Error` subclass constructed with `{ code, why, fix, term? }`) thrown on load. Calls to `defineCorpus`, `fromGlossary`, `fromGlossaries`, ESLint, Oxlint, x18n and Nuxt throw it with readonly `code`, `why`, `fix` and optional `term`. Its `message` is `why`, plus ` (term "<term>")` when `term` is set.
 
-The `CONFIG_ERRORS` object maps error names to `GLOSSLINT_C001`–`C009` and `C011`–`C013`. Codes `GLOSSLINT_C010`, `GLOSSLINT_USAGE` and `GLOSSLINT_ERROR` are CLI-only. Config and usage errors print to stderr as a tree (`[CODE] why`, `fix`, `term` unless quoted in `why`, and `corpus` for module errors when present) and exit `2`. YAML validation failures during a merge print a `[GLOSSLINT_ERROR]` tree with a fix. Unexpected failures print one `[GLOSSLINT_ERROR]` line. Both exit `2`. Lint findings, `doctor` problems, test failures and unmatched `explain` queries exit `1`.
+The `CONFIG_ERRORS` object maps error names to `GLOSSLINT_C001`–`C009` and `C011`–`C013`. Codes `GLOSSLINT_C010`, `GLOSSLINT_USAGE` and `GLOSSLINT_ERROR` are CLI-only. Config and usage errors exit `2`. With `--format json`, stdout carries an `error` object with `code`, `message`, `fix` and optional `term` and `corpus`. Otherwise stderr shows plain lines for agents or a tree for people (`[CODE] why`, `fix`, `term` unless quoted in `why`, and `corpus` for module errors when present). YAML validation failures during a merge print a `[GLOSSLINT_ERROR]` tree with a fix. Unexpected failures print one `[GLOSSLINT_ERROR]` line. Both exit `2`. Lint findings, `doctor` problems, test failures and unmatched `explain` queries exit `1`.
 
 Run both examples from the [quick start](/guide/installation) project root with `"type": "module"` in `package.json`. The second example reads `.agents/glossary.md`.
 
@@ -63,7 +63,7 @@ Calling `readGlossary` returns `GLOSSLINT_G001`–`G009` as `GlossaryProblem` (`
 | `GLOSSLINT_C012` | `glossaryAndCorpus` | ESLint, x18n or Nuxt received both `glossary` and `corpus`. Keep one. Nuxt throws `GLOSSLINT_C012`, prints its own message without the code and exits `1` in `prepare` and `build`. |
 | `GLOSSLINT_C013` | `onlyInMissing` | Missing `Only in` path (`BateryBadge.vue`). `fromGlossary` and `fromGlossaries` throw, CLI and `doctorGlossaries` report it, and Nuxt warns and skips the glossary because a wrong path would flag the term in its own file. |
 | `GLOSSLINT_USAGE` | CLI-only | Invalid flags, arguments or paths (such as `--corpus` with `--glossary` or unknown `--format`). Parser errors suggest `glosslint --help`. Other usage errors give a specific remedy. |
-| `GLOSSLINT_ERROR` | CLI-only | Other failure such as an unreadable file. Prints the first error line to stderr and exits `2`. |
+| `GLOSSLINT_ERROR` | CLI-only | Other failure such as an unreadable file. Exits `2`. With `--format json`, read `error.message` on stdout. |
 
 With `.agents/glossary.md` present, omitting `export default` fails with `GLOSSLINT_C008`:
 

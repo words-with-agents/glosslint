@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { loadCorpus } from "../../src/cli-corpus.ts";
-import { bikeDir, brokenDir, run } from "./run.ts";
+import { bikeDir, brokenDir, glossaryDir, run } from "./run.ts";
 
 describe("glosslint test", () => {
   it("lists each term with examples and exits 0 when all pass", async () => {
@@ -102,12 +102,19 @@ describe("glosslint explain", () => {
     expect(stdout.split("\n").slice(0, 2)).toEqual(["Day Pass", '  "DP" abbreviates Day Pass.']);
   });
 
-  it("exits 1 when no term matches", async () => {
-    expect(await run(["explain", "scooter"])).toEqual({
-      code: 1,
-      stdout: 'No term in the corpus matches "scooter".\n',
-      stderr: "",
-    });
+  it.each([
+    [bikeDir, "--corpus", "corpus.ts"],
+    [glossaryDir, "--glossary", ".agents/glossary.md"],
+  ])("suggests printing the selected input in %s", async (cwd, flag, path) => {
+    const { code, stdout } = await run(["explain", "scooter", flag, path], cwd);
+    expect(code).toBe(1);
+    const command = `print ${flag}=${path}`;
+    expect(stdout).toBe(
+      'No term in the corpus matches "scooter".\nRun `glosslint ' + command + "` to list terms.\n",
+    );
+    const printed = await run(command.split(" "), cwd);
+    expect(printed.code).toBe(0);
+    expect(printed.stdout).toContain("## Dock");
   });
 
   it("exits 2 without a query", async () => {
@@ -154,5 +161,40 @@ describe("glosslint --help", () => {
     } finally {
       info.mockRestore();
     }
+  });
+});
+
+describe("reader-aware error handling", () => {
+  it("prints JSON errors on stdout when --format json is requested", async () => {
+    const { code, stdout, stderr } = await run(["check", "missing.md", "--format", "json"]);
+    expect(code).toBe(2);
+    expect(stderr).toBe("");
+    const parsed = JSON.parse(stdout) as { error: { code: string; message: string; fix: string } };
+    expect(parsed.error.code).toBe("GLOSSLINT_USAGE");
+    expect(parsed.error.message).toContain("missing.md");
+    expect(parsed.error.fix).toBeTruthy();
+  });
+
+  it("honors an explicit agent format outside an agent", async () => {
+    const { code, stdout, stderr } = await run(["check", "missing.md", "--format=agent"]);
+    expect(code).toBe(2);
+    expect(stdout).toBe("");
+    expect(stderr).toContain("\nfix: ");
+  });
+
+  it("omits box-drawing trees on agent errors", async () => {
+    const { main } = await import("../../src/cli.ts");
+    let stdout = "";
+    let stderr = "";
+    const code = await main(["check", "missing.md"], {
+      cwd: bikeDir,
+      stdout: (text) => (stdout += text),
+      stderr: (text) => (stderr += text),
+      color: false,
+      agent: async () => true,
+    });
+    expect(code).toBe(2);
+    expect(stdout + stderr).not.toMatch(/[╭╮╰╯├]/);
+    expect(stdout + stderr).toContain("fix:");
   });
 });
