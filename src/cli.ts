@@ -160,8 +160,10 @@ export async function runExplain(
     import("./tools.ts"),
   ]);
   const { corpus } = await loadCorpus(io.cwd, options);
-  io.stdout(`${explain(forDisplay(corpus, io.cwd, displayPath), query)}\n`);
-  return explainMatches(corpus, query).length > 0 ? 0 : 1;
+  const matched = explainMatches(corpus, query).length > 0;
+  const output = explain(forDisplay(corpus, io.cwd, displayPath), query);
+  io.stdout(matched ? `${output}\n` : `${output}\nRun \`glosslint print\` to list terms.\n`);
+  return matched ? 0 : 1;
 }
 
 /**
@@ -209,12 +211,49 @@ export async function runDoctor(options: DoctorOptions, io: CliIo): Promise<numb
   return problems.length > 0 ? 1 : 0;
 }
 
-/** Prints a corpus or usage error as a tree on stderr. */
+function requestedFormat(argv: readonly string[]): string | undefined {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === "--") break;
+    if (arg === "--format") return argv[i + 1];
+    if (arg.startsWith("--format=")) return arg.slice("--format=".length);
+  }
+  return undefined;
+}
+
+/** Prints a corpus or usage error for the active reader: JSON on stdout, plain text for agents, or a tree on stderr. */
 async function printError(
   error: ConfigErrorLike & { corpus?: string },
   io: CliIo,
   color: boolean,
+  format: string | undefined,
 ): Promise<void> {
+  if (format === "json") {
+    io.stdout(
+      `${JSON.stringify(
+        {
+          error: {
+            code: error.code,
+            message: error.why,
+            fix: error.fix,
+            ...(error.term ? { term: error.term } : {}),
+            ...(error.corpus ? { corpus: error.corpus } : {}),
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    return;
+  }
+  if (format !== "text" && (await io.agent?.())) {
+    const lines = [`[${error.code}] ${error.why}`];
+    if (error.term && !error.why.includes(`"${error.term}"`)) lines.push(`term: ${error.term}`);
+    lines.push(`fix: ${error.fix}`);
+    if (error.corpus) lines.push(`corpus: ${error.corpus}`);
+    io.stderr(`${lines.join("\n")}\n`);
+    return;
+  }
   const [{ createStyle }, { tree }] = await Promise.all([
     import("readerly/color"),
     import("readerly/tree"),
@@ -227,11 +266,26 @@ async function printError(
   io.stderr(`${tree(`${style("red", `[${error.code}]`)} ${error.why}`, branches, style)}\n`);
 }
 
-function automaticColor(): boolean {
-  if (process.env.NO_COLOR) return false;
-  const force = process.env.FORCE_COLOR;
-  if (force !== undefined) return force !== "0" && force !== "false";
-  return process.stdout.isTTY === true && process.env.TERM !== "dumb";
+function wrapHelpLine(line: string, width = 80): string {
+  const trimmed = line.trimEnd();
+  if (trimmed.length <= width) return trimmed;
+  const col = /^( {2}\S+(?: \S+)*? {2,})(?=\S)/u.exec(trimmed);
+  const indent = col ? " ".repeat(Math.min(col[1]!.length, 32)) : "";
+  const out: string[] = [];
+  let current = col ? col[1]! : "";
+  for (const word of (col ? trimmed.slice(col[1]!.length) : trimmed).split(/\s+/u)) {
+    if (!word) continue;
+    if (!current.trim()) {
+      current += word;
+    } else if (current.length + 1 + word.length <= width) {
+      current += ` ${word}`;
+    } else {
+      out.push(current.trimEnd());
+      current = `${indent}${word}`;
+    }
+  }
+  if (current.trim()) out.push(current.trimEnd());
+  return out.join("\n");
 }
 
 function defaultIo(): CliIo {
@@ -239,13 +293,14 @@ function defaultIo(): CliIo {
     cwd: process.cwd(),
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),
-    color: automaticColor(),
     agent: async () => (await import("readerly/detect")).detect().reader === "agent",
   };
 }
 
 /** Runs the CLI on `argv` (the arguments after the program name) and resolves to the exit code. */
-export async function main(argv: readonly string[], io: CliIo = defaultIo()): Promise<number> {
+export async function main(argv: readonly string[], givenIo?: CliIo): Promise<number> {
+  const usingDefaultIo = givenIo === undefined;
+  const io = givenIo ?? defaultIo();
   if (argv.length === 1 && (argv[0] === "--version" || argv[0] === "-v")) {
     io.stdout(
       `glosslint/${pkg.version} ${process.platform}-${process.arch} node-${process.version}\n`,
@@ -254,7 +309,15 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
   }
   const cli = cac("glosslint");
   let run: (() => Promise<number>) | undefined;
-  let color = io.color ?? false;
+  let explicitColor: boolean | undefined;
+  const ensureColor = async (): Promise<boolean> => {
+    if (explicitColor !== undefined) return explicitColor;
+    if (io.color === undefined && usingDefaultIo) {
+      const { colorEnabled } = await import("readerly/color");
+      io.color = colorEnabled({ env: process.env, isTTY: process.stdout.isTTY === true });
+    }
+    return io.color ?? false;
+  };
   const corpusOption =
     "Module or package whose default export is a corpus, such as glosslint/presets/tech, instead of a glossary file";
   const glossaryOption = `Glossary file (default: ${DEFAULT_GLOSSARY})`;
@@ -350,19 +413,31 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
       run = () => runDoctor(options, io);
     });
 
-  cli.help();
+  cli.help((sections) =>
+    sections.map((section) => ({
+      ...section,
+      body: section.body
+        .split("\n")
+        .map((line) => wrapHelpLine(line, 80))
+        .join("\n"),
+    })),
+  );
   cli.version(pkg.version);
 
+  const format = requestedFormat(argv);
   try {
     const parsed = cli.parse(["node", "glosslint", ...argv], { run: false });
-    if (typeof parsed.options.color === "boolean") color = parsed.options.color;
+    if (typeof parsed.options.color === "boolean") explicitColor = parsed.options.color;
     if (!cli.matchedCommand) return 0;
     cli.runMatchedCommand();
-    return run ? await run() : 0;
+    if (!run) return 0;
+    await ensureColor();
+    return await run();
   } catch (error) {
+    const color = await ensureColor();
     const { CLI_ERRORS, CliError, isConfigError } = await import("./cli-corpus.ts");
     if (error instanceof CliError || isConfigError(error)) {
-      await printError(error, io, color);
+      await printError(error, io, color, format);
       return 2;
     }
     if (error instanceof Error && error.name === "CACError") {
@@ -374,14 +449,19 @@ export async function main(argv: readonly string[], io: CliIo = defaultIo()): Pr
         },
         io,
         color,
+        format,
       );
       return 2;
     }
     // Anything else, such as a file it may not read, is one line on stderr, not a stack trace.
+    const message = (error instanceof Error ? error.message : String(error)).split("\n")[0]!;
+    if (format === "json") {
+      io.stdout(`${JSON.stringify({ error: { code: CLI_ERRORS.failed, message } }, null, 2)}\n`);
+      return 2;
+    }
     const { createStyle } = await import("readerly/color");
-    const message = error instanceof Error ? error.message : String(error);
     const failed = createStyle(color)(["bold", "red"], `[${CLI_ERRORS.failed}]`);
-    io.stderr(`${failed} ${message.split("\n")[0]}\n`);
+    io.stderr(`${failed} ${message}\n`);
     return 2;
   }
 }
@@ -396,4 +476,10 @@ function isBin(): boolean {
   }
 }
 
-if (isBin()) process.exitCode = await main(process.argv.slice(2));
+if (isBin()) {
+  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EPIPE") throw error;
+    process.exit(141);
+  });
+  process.exitCode = await main(process.argv.slice(2));
+}

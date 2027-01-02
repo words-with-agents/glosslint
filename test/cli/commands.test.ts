@@ -105,7 +105,7 @@ describe("glosslint explain", () => {
   it("exits 1 when no term matches", async () => {
     expect(await run(["explain", "scooter"])).toEqual({
       code: 1,
-      stdout: 'No term in the corpus matches "scooter".\n',
+      stdout: 'No term in the corpus matches "scooter".\nRun `glosslint print` to list terms.\n',
       stderr: "",
     });
   });
@@ -154,5 +154,33 @@ describe("glosslint --help", () => {
     } finally {
       info.mockRestore();
     }
+  });
+});
+
+describe("reader-aware error handling", () => {
+  it("prints JSON errors on stdout when --format json is requested", async () => {
+    const { code, stdout, stderr } = await run(["check", "missing.md", "--format", "json"]);
+    expect(code).toBe(2);
+    expect(stderr).toBe("");
+    const parsed = JSON.parse(stdout) as { error: { code: string; message: string; fix: string } };
+    expect(parsed.error.code).toBe("GLOSSLINT_USAGE");
+    expect(parsed.error.message).toContain("missing.md");
+    expect(parsed.error.fix).toBeTruthy();
+  });
+
+  it("omits box-drawing trees on agent errors", async () => {
+    const { main } = await import("../../src/cli.ts");
+    let stdout = "";
+    let stderr = "";
+    const code = await main(["check", "missing.md"], {
+      cwd: bikeDir,
+      stdout: (text) => (stdout += text),
+      stderr: (text) => (stderr += text),
+      color: false,
+      agent: async () => true,
+    });
+    expect(code).toBe(2);
+    expect(stdout + stderr).not.toMatch(/[╭╮╰╯├]/);
+    expect(stdout + stderr).toContain("fix:");
   });
 });
